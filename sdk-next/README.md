@@ -200,3 +200,11 @@ await fetch(process.env.NIGHTLY_HEARTBEAT_URL!, { method: 'POST' });
 ## License
 
 MIT
+
+## React component stacks
+
+Import `captureReactError` from `@errtap/next/client` and call
+`captureReactError(error, info)` inside a React error boundary's `componentDidCatch`.
+If you own the React root, you can also pass it as `onRecoverableError` to
+`hydrateRoot`. Frameworks such as Next.js manage their own roots. Global error
+listeners can only capture the component stack when the framework attaches it.

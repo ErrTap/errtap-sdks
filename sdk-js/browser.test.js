@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureException, init } from './browser.js';
+import { captureException, captureReactError, init } from './browser.js';
 
 describe('browser runtime handlers', () => {
   it('installs each global listener only once across repeated init calls', () => {
@@ -39,6 +39,17 @@ describe('browser send limits', () => {
       globalThis.fetch = original;
     }
   };
+
+  it('sends React callback info and attached stacks without dropping other context', async () => {
+    await withFetch(async (calls) => {
+      init({ dsn: 'et_test', endpoint: 'https://example.test/ingest/error' });
+      await captureReactError(new Error('render'), { componentStack: '    at Cart' }, { context: { route: 'cart' } });
+      await captureReactError(Object.assign(new Error('hydrate'), { componentStack: 'a'.repeat(40000) }));
+      assert.equal(JSON.parse(calls[0].body).context.componentStack, '    at Cart');
+      assert.equal(JSON.parse(calls[0].body).context.route, 'cart');
+      assert.equal(JSON.parse(calls[1].body).context.componentStack.length, 4096);
+    });
+  });
 
   it('sends a looping error once per minute instead of every iteration', async () => {
     await withFetch(async (calls) => {

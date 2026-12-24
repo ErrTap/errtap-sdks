@@ -28,6 +28,11 @@ export function resolveDsn(
 ): { key: string; endpoint: string; logEndpoint: string } | null;
 
 export function init(options: ErrTapOptions): void;
+export function captureReactError(
+  error: unknown,
+  info?: { componentStack?: string | null },
+  extra?: CaptureExtra,
+): Promise<void> | void;
 export function captureException(error: Error, extra?: CaptureExtra): Promise<void>;
 export function captureMessage(message: string, extra?: CaptureExtra): Promise<void>;
 /** Id of the most recent error sent by this SDK, for linking feedback to it. */

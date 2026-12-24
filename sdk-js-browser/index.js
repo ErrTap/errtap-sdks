@@ -428,6 +428,21 @@ export const logger = {
   error: (message, data) => sendLog('error', message, data),
 };
 
+/** Use as a React root callback or pass the info from componentDidCatch. */
+export function captureReactError(error, info, extra = {}) {
+  let stack;
+  try {
+    stack = info?.componentStack || error?.componentStack || error?._componentStack;
+  } catch {
+    // An error with a throwing getter must still reach the normal transport.
+  }
+  if (typeof stack !== 'string' || !stack.trim()) return captureException(error, extra);
+  return captureException(error, {
+    ...extra,
+    context: { ...extra.context, componentStack: stack.slice(0, 4096) },
+  });
+}
+
 let listenersInstalled = false;
 let vitalsInstalled = false;
 
@@ -458,12 +473,12 @@ export function init(options) {
   if (listenersInstalled) return;
   listenersInstalled = true;
   window.addEventListener('error', (e) => {
-    if (e.error) captureException(e.error);
+    if (e.error) captureReactError(e.error, e);
     else captureMessage(String(e.message || 'Unknown error'), { url: e.filename });
   });
   window.addEventListener('unhandledrejection', (e) => {
     e.reason instanceof Error
-      ? captureException(e.reason)
+      ? captureReactError(e.reason, e)
       : captureMessage(`Unhandled rejection: ${String(e.reason)}`);
   });
 }

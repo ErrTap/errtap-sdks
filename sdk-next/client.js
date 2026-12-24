@@ -1,6 +1,7 @@
 export {
   init,
   captureException,
+  captureReactError,
   captureMessage,
   captureFeedback,
   lastEventId,
