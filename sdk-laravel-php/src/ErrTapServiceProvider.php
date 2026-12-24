@@ -39,6 +39,18 @@ class ErrTapServiceProvider extends ServiceProvider
             'dsn' => $dsn,
             'environment' => config('errtap.environment', 'production'),
             'release' => config('errtap.release'),
+            'traceQueries' => (bool) config('errtap.trace_queries', false),
+            'scrubSensitive' => (bool) config('errtap.scrub_sensitive', false),
+            'getContext' => static function () {
+                if (app()->runningInConsole()) return [];
+                $request = request();
+                $scope = ErrTap::requestContext($request->header('X-Request-ID'), $request->header('traceparent'));
+                if (!$request->attributes->has('_errtap_trace')) {
+                    $request->attributes->set('_errtap_trace', $scope['traceId'] ?? bin2hex(random_bytes(16)));
+                }
+                $scope['traceId'] = $request->attributes->get('_errtap_trace');
+                return $scope;
+            },
             'slowQueryMs' => (float) config('errtap.slow_query_ms', 500),
             'n1Threshold' => (int) config('errtap.n1_threshold', 10),
         ];
@@ -50,6 +62,17 @@ class ErrTapServiceProvider extends ServiceProvider
             $opts['endpoint'] = 'http://localhost:4000/ingest/error';
         }
         ErrTap::init($opts);
+
+        if (config('errtap.trace_http', false)) {
+            $this->app['events']->listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, static function ($event) {
+                $request = $event->request;
+                $started = $request->server('REQUEST_TIME_FLOAT');
+                if (!is_numeric($started)) return;
+                $code = $event->response->getStatusCode();
+                $name = $request->method() . ' ' . ($request->route()?->uri() ?? '(unmatched)');
+                ErrTap::recordSpan('http.server', $name, (microtime(true) - $started) * 1000, $code >= 400, $code);
+            });
+        }
 
         // DB monitoring: slow queries + N+1 detection (ERRTAP_DB_MONITOR=false to disable)
         if (config('errtap.db_monitor', true) && class_exists(\Illuminate\Support\Facades\DB::class)) {

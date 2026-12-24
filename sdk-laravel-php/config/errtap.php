@@ -9,6 +9,9 @@ return [
     'endpoint' => env('ERRTAP_ENDPOINT'),
     'environment' => env('ERRTAP_ENV', env('APP_ENV', 'production')),
     'release' => env('ERRTAP_RELEASE'),
+    'trace_http' => (bool) env('ERRTAP_TRACE_HTTP', false),
+    'trace_queries' => (bool) env('ERRTAP_TRACE_QUERIES', false),
+    'scrub_sensitive' => (bool) env('ERRTAP_SCRUB_SENSITIVE', false),
     // slow queries + N+1 detection
     'db_monitor' => (bool) env('ERRTAP_DB_MONITOR', true),
     'slow_query_ms' => (float) env('ERRTAP_SLOW_QUERY_MS', 500),

@@ -1,11 +1,24 @@
 import { Platform } from 'react-native';
+import { createTelemetry, getTraceContext, transportFetch, wrapFetch } from './telemetry.js';
+export { getTraceContext };
+
+let telemetry;
+let buffer = [];
+export function addBreadcrumb(message, data) { telemetry?.addBreadcrumb(message, data); }
+export function startSpan(name, operation, parent) { return telemetry?.startSpan(name, operation, parent); }
+export function instrumentFetch(fetchFn, options) { return wrapFetch(fetchFn, startSpan, options); }
+export async function flush() {
+  const runtime = telemetry;
+  for (const item of buffer.splice(0)) {
+    if (runtime !== telemetry) return;
+    await deliver(item.url, item.body, item.id);
+  }
+}
+
 
 let cfg = null;
 let errorHandlerInstalled = false;
 let rejectionHandlerInstalled = false;
-/** @type {{ level: string, message: string, data?: object, ts: number }[]} */
-const breadcrumbs = [];
-const BREADCRUMB_MAX = 20;
 const PAYLOAD_MAX_BYTES = 256 * 1024;
 // Field caps from the backend DTOs (backend/src/ingestion/ingestion.controller.ts and
 // limits.ts). One field over its cap gets the whole event a 400, which is never retried,
@@ -73,6 +86,8 @@ export function resolveDsn(dsn, endpointOverride) {
 // `errtap-upload-sourcemaps` CLI (see upload-sourcemaps.mjs). With Hermes, upload the
 // *composed* map so columns line up. Set the same `release` here and on the upload.
 export function init(options) {
+  telemetry = null;
+  buffer = [];
   const resolved = resolveDsn(options.dsn, options.endpoint);
   if (!resolved) {
     cfg = null;
@@ -86,6 +101,11 @@ export function init(options) {
     logEndpoint: resolved.logEndpoint,
   };
 
+  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.0' }, (...args) => {
+    if (runtime === telemetry) return sendLog(...args);
+  }, stringifySafely);
+  telemetry = runtime;
+  if (telemetry.sessionId) sendLog('info', 'errtap.session', {});
   const errorUtils = globalThis.ErrorUtils;
   if (
     !errorHandlerInstalled &&
@@ -137,20 +157,6 @@ export function init(options) {
   }
 }
 
-function pushBreadcrumb(level, message, data) {
-  breadcrumbs.push({ level, message, data, ts: Date.now() });
-  if (breadcrumbs.length > BREADCRUMB_MAX) breadcrumbs.shift();
-}
-
-function withBreadcrumbs(payload) {
-  if (!breadcrumbs.length) return payload;
-  const existing = payload.context && typeof payload.context === 'object' ? payload.context : {};
-  return {
-    ...payload,
-    context: { ...existing, breadcrumbs: breadcrumbs.slice() },
-  };
-}
-
 function platformContext() {
   return {
     os: Platform.OS,
@@ -200,7 +206,8 @@ function capFields(body) {
     if (out[key] == null) continue;
     const json = stringifySafely(out[key]);
     if (json === null || byteLength(json) > METADATA_MAX_BYTES) {
-      delete out[key];
+      if (key === 'context') out.context = telemetry.compact(out.context);
+      else delete out[key];
       out.truncated = true;
     }
   }
@@ -223,6 +230,7 @@ function serialize(payload) {
     message: String(body.message ?? ''),
     stacktrace: typeof body.stacktrace === 'string' ? body.stacktrace.slice(0, 8192) : undefined,
     tags: body.tags,
+    context: telemetry.compact(body.context),
     truncated: true,
   });
 }
@@ -241,21 +249,38 @@ async function safely(fn) {
 
 /** Resolves true once the event needs no resend: accepted, or rejected in a way a resend won't fix. */
 function post(url, body, idempotencyKey) {
+  const runtime = telemetry;
+  const key = cfg.dsn;
+  const kind = url === cfg.logEndpoint ? 'log' : 'error';
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), SEND_TIMEOUT_MS) : null;
-  return fetch(url, {
+  return Promise.resolve().then(() => transportFetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `DSN ${cfg.dsn}`,
+      Authorization: `DSN ${key}`,
       'Idempotency-Key': idempotencyKey,
     },
     body,
     signal: controller?.signal,
-  })
-    .then((res) => res.ok || (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429))
-    .catch(() => false)
+  }))
+    .then((res) => {
+      runtime.diagnose(kind, res.ok ? 'accepted' : res.status === 429 ? 'rate_limited' : 'rejected', res.status);
+      return res.ok || (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429);
+    })
+    .catch(() => { runtime.diagnose(kind, 'unavailable'); return false; })
     .finally(() => timer && clearTimeout(timer));
+}
+
+async function deliver(url, body, id) {
+  const runtime = telemetry;
+  if (await post(url, body, id)) return true;
+  if (runtime === telemetry && cfg?.bufferOffline) {
+    if (buffer.length >= 20) buffer.shift();
+    buffer.push({ url, body, id });
+    runtime.diagnose(url === cfg.logEndpoint ? 'log' : 'error', 'buffered');
+  }
+  return false;
 }
 
 function exceptionPayload(error, extra) {
@@ -271,30 +296,31 @@ function exceptionPayload(error, extra) {
 
 function errorBody(payload) {
   const { tags: pTags, context: pCtx, ...rest } = payload;
-  return serialize({
+  const event = telemetry.prepare({
     environment: cfg.environment,
     release: cfg.release,
     ...rest,
     message: String(rest.message ?? '').slice(0, ERROR_MESSAGE_MAX),
     tags: { platform: 'react-native', ...cfg.tags, ...(pTags || {}) },
     context: { ...platformContext(), ...(pCtx || {}) },
-  });
+  }, 'error');
+  return event && serialize(event);
 }
 
 /** @param {Error} error — anything thrown is accepted */
 export function captureException(error, extra = {}) {
-  sendError(withBreadcrumbs(exceptionPayload(error, extra)));
+  sendError(exceptionPayload(error, extra));
 }
 
 export function captureMessage(message, extra = {}) {
-  sendError(withBreadcrumbs({ message, type: 'Message', ...extra }));
+  sendError({ message, type: 'Message', ...extra });
 }
 
 function sendError(payload) {
   if (!cfg) return Promise.resolve(false);
   try {
     const body = errorBody(payload);
-    return body === null ? Promise.resolve(false) : post(cfg.endpoint, body, eventId());
+    return body === null ? Promise.resolve(false) : deliver(cfg.endpoint, body, eventId());
   } catch {
     return Promise.resolve(false); // telemetry never throws into the app
   }
@@ -306,19 +332,22 @@ function sendError(payload) {
  */
 async function reportFatal(error) {
   if (!cfg) return;
-  const body = errorBody(withBreadcrumbs(exceptionPayload(error, { tags: { fatal: true } })));
+  const runtime = telemetry;
+  const body = errorBody(exceptionPayload(error, { level: 'fatal', tags: { fatal: true } }));
   if (body === null) return;
   const id = eventId();
   const storage = cfg.storage;
-  if (storage) await safely(() => storage.setItem(PENDING_FATAL_KEY, JSON.stringify({ body, id })));
+  if (storage) await safely(() => storage.setItem(PENDING_FATAL_KEY, JSON.stringify({ body, id, endpoint: cfg.endpoint, key: cfg.dsn })));
+  if (runtime !== telemetry) return;
   if ((await post(cfg.endpoint, body, id)) && storage) {
     await safely(() => storage.removeItem(PENDING_FATAL_KEY));
   }
 }
 
 async function resendPendingFatal(storage) {
+  const runtime = telemetry;
   const raw = await safely(() => storage.getItem(PENDING_FATAL_KEY));
-  if (!raw) return;
+  if (!raw || runtime !== telemetry) return;
   let pending;
   try {
     pending = JSON.parse(raw);
@@ -326,6 +355,7 @@ async function resendPendingFatal(storage) {
     await safely(() => storage.removeItem(PENDING_FATAL_KEY));
     return;
   }
+  if (pending?.endpoint && (pending.endpoint !== cfg.endpoint || pending.key !== cfg.dsn)) return;
   if (typeof pending?.body !== 'string') return void safely(() => storage.removeItem(PENDING_FATAL_KEY));
   if (await post(cfg.endpoint, pending.body, pending.id || eventId())) {
     await safely(() => storage.removeItem(PENDING_FATAL_KEY));
@@ -335,16 +365,18 @@ async function resendPendingFatal(storage) {
 function sendLog(level, message, data) {
   if (!cfg?.logEndpoint) return;
   try {
-    pushBreadcrumb(level, message, data);
-    const body = serialize({
+    const event = telemetry.prepare({
       level,
       message: String(message).slice(0, LOG_MESSAGE_MAX),
       environment: cfg.environment,
       release: cfg.release,
       tags: { platform: 'react-native', ...cfg.tags },
       context: { ...platformContext(), ...(data || {}) },
-    });
-    if (body !== null) void post(cfg.logEndpoint, body, eventId());
+    }, 'log');
+    if (!event) return;
+    if (!['errtap.span', 'errtap.session'].includes(message)) telemetry.addBreadcrumb(event.message, event.context, level);
+    const body = serialize(event);
+    if (body !== null) void deliver(cfg.logEndpoint, body, eventId());
   } catch {
     // telemetry never throws into the app
   }

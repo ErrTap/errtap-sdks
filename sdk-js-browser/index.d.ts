@@ -1,4 +1,23 @@
+export interface TraceContext extends Record<string, unknown> { requestId?: string; traceId?: string; spanId?: string; parentSpanId?: string }
+export interface Span {
+  context: TraceContext;
+  traceparent: string;
+  end(status?: 'ok' | 'error', statusCode?: number): Promise<void> | void;
+}
+export interface Diagnostic {
+  kind: 'error' | 'log' | 'feedback' | 'vitals';
+  outcome: 'accepted' | 'buffered' | 'buffer_full' | 'busy' | 'filtered' | 'hook_failed'
+    | 'paused' | 'rate_limited' | 'rejected' | 'suppressed' | 'unavailable';
+  status?: number;
+}
 export interface ErrTapOptions {
+  /** Read at capture time. Return request-local data on servers. */
+  getContext?: () => Record<string, unknown> & { user?: Record<string, unknown> };
+  beforeSend?: (event: Record<string, unknown>, kind: 'error' | 'log') => Record<string, unknown> | null;
+  onDiagnostic?: (diagnostic: Diagnostic) => void;
+  scrubSensitive?: boolean;
+  bufferOffline?: boolean;
+  sessions?: boolean;
   /** URL DSN (`https://et_…@host`) or bare key (requires `endpoint`) */
   dsn: string;
   /** Override ingest URL; optional when `dsn` is a URL DSN */
@@ -54,3 +73,12 @@ export const logger: {
   warning(message: string, data?: Record<string, unknown>): Promise<void>;
   error(message: string, data?: Record<string, unknown>): Promise<void>;
 };
+
+export function addBreadcrumb(message: string, data?: Record<string, unknown>): void;
+
+export function flush(): Promise<void>;
+export function getTraceContext(headers?: { get(name: string): string | null } | Record<string, string | string[] | undefined>): TraceContext;
+export function startSpan(name: string, operation?: 'http.client' | 'http.server' | 'db.query' | 'custom', parent?: TraceContext): Span | undefined;
+export function instrumentFetch<F extends (...args: any[]) => Promise<any>>(fetchFn: F, options?: {
+  propagateTo?: string[]; name?: string;
+}): F;

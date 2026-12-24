@@ -42,10 +42,25 @@ check(str_starts_with($sql, $slow['context']['sql']) && isset($slow['context']['
 
 ErrTap::captureMessage('big', ['context' => ['blob' => str_repeat('c', 40000)]]);
 [$big] = sent();
-check($big['context'] === ['php' => PHP_VERSION, 'sdk' => 'laravel'], 'context over 32KB falls back to markers');
+check($big['context'] === ['sdkName' => 'errtap/laravel', 'sdkVersion' => ErrTap::VERSION, 'php' => PHP_VERSION, 'sdk' => 'laravel'], 'context over 32KB falls back to markers');
 
 ErrTap::info('log', ['blob' => str_repeat('c', 40000)]);
 [$log] = sent();
-check($log['context'] === ['php' => PHP_VERSION, 'sdk' => 'laravel'], 'log context over 32KB falls back to markers');
+check($log['context'] === ['sdkName' => 'errtap/laravel', 'sdkVersion' => ErrTap::VERSION, 'php' => PHP_VERSION, 'sdk' => 'laravel'], 'log context over 32KB falls back to markers');
 
+ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'traceQueries' => true, 'scrubSensitive' => true]);
+ErrTap::getContextUsing(fn () => ['user' => ['id' => 41]] + ErrTap::requestContext('req-42', '00-' . str_repeat('a', 32) . '-' . str_repeat('b', 16) . '-01'));
+ErrTap::captureMessage('test', ['context' => ['password' => 'private', 'sdkVersion' => 'fake'], 'url' => '/path?secret=1']);
+ErrTap::recordQuery('SELECT 1', 10.5);
+[$event, $span] = sent();
+check($event['user']['id'] === 41 && $event['context']['requestId'] === 'req-42', 'request context');
+check($event['context']['password'] === '[redacted]' && $event['url'] === '/path', 'scrub metadata');
+check($event['context']['sdkVersion'] === ErrTap::VERSION, 'identity overrides caller');
+check($span['message'] === 'errtap.span' && $span['context']['durationMs'] === 10.5 && $span['context']['traceId'] === str_repeat('a', 32), 'query span linked');
+check(!isset($span['user']) && !isset($span['context']['user']), 'log skips user');
+ErrTap::beforeSend(fn () => null);
+ErrTap::info('private');
+ErrTap::beforeSend(fn () => throw new RuntimeException('broken hook'));
+ErrTap::captureMessage('sensitive');
+check(sent() === [], 'failing and rejecting hooks prevent delivery');
 echo "ok\n";

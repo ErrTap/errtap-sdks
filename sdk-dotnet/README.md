@@ -2,7 +2,7 @@
 
 ASP.NET Core SDK for [ErrTap](https://www.errtap.com). Middleware that reports unhandled exceptions, a client for manual capture and structured logs, and a static facade for code outside dependency injection. No dependencies beyond the ASP.NET Core shared framework.
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (current: 0.2.1)
+- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source version 0.3.0)
 - Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
 
 ## Install
@@ -160,3 +160,34 @@ await http.PostAsync(config["ErrTap:NightlyHeartbeatUrl"], null);
 ## License
 
 MIT
+
+## Diagnostics and tracing in 0.3.0
+
+These options require SDK 0.3.0 or later. Check the published package version before upgrading.
+
+### Request context and delivery
+
+Set these options in `AddErrTap`. The client reads the current .NET Activity trace and span IDs. The middleware also includes the request identifier with captured exceptions.
+
+```csharp
+options.TraceHttp = true;
+options.ScrubSensitive = true;
+options.BeforeSend = (payload, kind) => {
+    payload.Remove("private");
+    return true;
+};
+options.OnDiagnostic = (outcome, status) => Console.WriteLine(outcome);
+```
+
+HTTP tracing uses route templates and sends one timing log per request. `ScrubSensitive` masks common credential fields and strips URL parameters from error and log payloads. Free text may still contain personal data. Return false from `BeforeSend` to drop a payload. `GetContext` accepts a callback returning a dictionary of request-local values. A `user` entry is applied only to errors.
+
+### Operations and cron runs
+
+Use an injected `ErrTapClient`. Each span uses one log. Give operations a stable label and exclude SQL text. Always keep the full heartbeat URL server-side. Use a distinct run ID for every execution and pass it to both check-ins. For failed jobs, supply `"failure"` with a sanitized error summary.
+
+```csharp
+var runId = Guid.NewGuid().ToString("N");
+await client.CheckInAsync(heartbeatUrl, "start", runId);
+client.RecordSpan("db.query", "load products", elapsed);
+await client.CheckInAsync(heartbeatUrl, "success", runId, (int)elapsed.TotalMilliseconds);
+```

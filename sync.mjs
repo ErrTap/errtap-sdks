@@ -8,33 +8,43 @@
 // diverges (platform tags, per-event context); the backend parity spec guards
 // its resolveDsn copy.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SDK = dirname(fileURLToPath(import.meta.url));
 
-const HEADER = `// GENERATED FILE — do not edit. Source: sdk/sdk-js (core.js + %GLUE%).
+const HEADER = `// GENERATED FILE — do not edit. Source: sdk/sdk-js (telemetry.js + core.js + %GLUE%).
 // Regenerate with: node sdk/sync.mjs
 `;
 
+const telemetry = readFileSync(join(SDK, 'sdk-js/telemetry.js'), 'utf8');
 const TARGETS = [
+  { glue: 'telemetry.js', out: 'sdk-react-native/telemetry.js' },
   { glue: 'browser.js', out: 'sdk-js-browser/index.js' },
   { glue: 'node.js', out: 'sdk-node/index.js' },
 ];
 
 function generate(glueFile) {
+  if (glueFile === 'telemetry.js') return '// GENERATED from sdk-js/telemetry.js by sdk/sync.mjs\n' + telemetry;
+  const helpers = telemetry.replace('export function createTelemetry', 'function createTelemetry')
+    .replace('export function transportFetch', 'function transportFetch')
+    .replace('export function wrapFetch', 'function wrapFetch');
   const core = readFileSync(join(SDK, 'sdk-js/core.js'), 'utf8')
+    .replace(/^import .* from '.\/telemetry\.js';\n/m, '')
+    .replace(/^export \{ getTraceContext \};\n/m, '')
     // configure connects the shared entrypoint sources; published packages do
     // not expose it as a supported application API.
+    .replace('export function addBreadcrumb(', glueFile === 'browser.js' ? 'export function addBreadcrumb(' : 'function addBreadcrumb(')
     .replace('export function configure(', 'function configure(')
     // browser.js feeds it; it is plumbing, not application API
     .replace('export function sendVitals(', 'function sendVitals(');
   const glue = readFileSync(join(SDK, 'sdk-js', glueFile), 'utf8')
+    .replace(/^import .* from '.\/telemetry\.js';\n/m, '')
     // core is concatenated above — drop the import and the re-export of core's own exports
     .replace(/^import .* from '\.\/core\.js';\n/m, '')
     .replace(/^export \{[^}]*\};\n/m, '');
-  return `${HEADER.replace('%GLUE%', glueFile)}\n${core.trimEnd()}\n\n${glue.trimStart()}`;
+  return `${HEADER.replace('%GLUE%', glueFile)}\n${helpers}\n${core.trimEnd()}\n\n${glue.trimStart()}`;
 }
 
 const check = process.argv.includes('--check');
@@ -43,7 +53,7 @@ let stale = 0;
 for (const { glue, out } of TARGETS) {
   const next = generate(glue);
   const outPath = join(SDK, out);
-  const current = readFileSync(outPath, 'utf8');
+  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : '';
   if (current === next) continue;
   if (check) {
     console.error(`stale: sdk/${out} — run \`node sdk/sync.mjs\``);

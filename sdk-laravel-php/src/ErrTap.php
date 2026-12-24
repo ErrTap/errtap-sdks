@@ -15,6 +15,154 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
+    public const VERSION = '0.4.0';
+    private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
+
+    /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
+    public static function getContextUsing(?callable $callback): void
+    {
+        if (self::$cfg) self::$cfg['getContext'] = $callback;
+    }
+
+    public static function beforeSend(?callable $callback): void
+    {
+        if (self::$cfg) self::$cfg['beforeSend'] = $callback;
+    }
+
+    public static function onDiagnostic(?callable $callback): void
+    {
+        if (self::$cfg) self::$cfg['onDiagnostic'] = $callback;
+    }
+
+    private static function diagnostic(string $outcome, ?int $status = null): void
+    {
+        static $notifying = false;
+        if ($notifying || empty(self::$cfg['onDiagnostic'])) return;
+        $notifying = true;
+        try {
+            (self::$cfg['onDiagnostic'])(compact('outcome', 'status'));
+        } catch (Throwable $ignored) {
+        } finally {
+            $notifying = false;
+        }
+    }
+
+    /** Heartbeat URLs are credentials. This request never includes a project or upload key. */
+    public static function checkIn(string $url, string $status = 'success', ?string $runId = null, ?int $durationMs = null, ?string $error = null): bool
+    {
+        if (!preg_match('~^https?://~i', $url)) return false;
+        try {
+            $payload = array_filter([
+                'status' => $status,
+                'runId' => $runId === null ? null : mb_substr($runId, 0, 100),
+                'durationMs' => $durationMs,
+                'error' => $error === null ? null : mb_substr($error, 0, 1000),
+            ], static fn ($v) => $v !== null);
+            $code = self::sendOnce($url, json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE), '', bin2hex(random_bytes(16)));
+            return $code >= 200 && $code < 300;
+        } catch (Throwable $ignored) {
+            return false;
+        }
+    }
+
+    /** Opt-in operation timings. Only use low-cardinality labels without SQL or user data. */
+    public static function recordSpan(string $operation, string $name, float $durationMs, bool $failed = false, ?int $statusCode = null): void
+    {
+        if (!self::$cfg || !is_finite($durationMs)) return;
+        // Reserve outbox capacity for errors during requests with many database calls.
+        if (self::$defer && count(self::$outbox) >= self::OUTBOX_MAX / 2) {
+            self::diagnostic('span_limit');
+            return;
+        }
+        try {
+            self::info('errtap.span', [
+                'name' => mb_substr($name, 0, 200), 'operation' => $operation,
+                'durationMs' => max(0, round($durationMs, 2)), 'spanId' => bin2hex(random_bytes(8)),
+                'status' => $failed ? 'error' : 'ok', 'statusCode' => $statusCode,
+            ]);
+        } catch (Throwable $ignored) {
+        }
+    }
+
+    /** Read only correlation IDs. Never copy request headers into an event. */
+    public static function requestContext(?string $requestId, ?string $traceparent): array
+    {
+        $context = [];
+        if (preg_match('/^[a-zA-Z0-9._:-]{1,128}$/D', $requestId ?? '')) $context['requestId'] = $requestId;
+        if (preg_match('/^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/D', $traceparent ?? '', $matches)
+            && trim($matches[1], '0') !== '' && trim($matches[2], '0') !== '') {
+            $context['traceId'] = $matches[1];
+            $context['parentSpanId'] = $matches[2];
+        }
+        return $context;
+    }
+
+    private static function scrub(array $event): array
+    {
+        array_walk_recursive($event, static function (&$value, $key) {
+            if (preg_match('/password|passphrase|secret|authorization|cookie|token|api[-_]?key/i', (string) $key)) {
+                $value = '[redacted]';
+            } elseif (is_string($value) && preg_match('/^(url|uri|href|referrer)$/i', (string) $key)) {
+                $value = preg_split('/[?#]/', $value, 2)[0];
+            }
+        });
+        return $event;
+    }
+
+    private static function prepare(array $payload, bool $isLog): ?array
+    {
+        // Guard against callbacks that log their own diagnostics through ErrTap.
+        static $preparing = false;
+        if ($preparing) return null;
+        $preparing = true;
+        try {
+            return self::filtered($payload, $isLog);
+        } finally {
+            $preparing = false;
+        }
+    }
+
+    private static function filtered(array $payload, bool $isLog): ?array
+    {
+        $scope = [];
+        try {
+            if (!empty(self::$cfg['getContext'])) $scope = (array) (self::$cfg['getContext'])();
+        } catch (Throwable $ignored) {
+        }
+        if (($payload['message'] ?? '') === 'errtap.span' && !isset($scope['traceId'])) {
+            try { $scope['traceId'] = bin2hex(random_bytes(16)); } catch (Throwable $ignored) {}
+        }
+        if (!$isLog && isset($scope['user'])) $payload['user'] ??= $scope['user'];
+        unset($scope['user']);
+        $payload['context'] = self::IDENTITY + $payload['context'] + $scope;
+        try {
+            if (!empty(self::$cfg['scrubSensitive'])) {
+                // Normalize objects and recursive data before traversing.
+                $payload = self::scrub(json_decode(json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+            }
+            if (!empty(self::$cfg['beforeSend'])) {
+                $payload = (self::$cfg['beforeSend'])($payload, $isLog ? 'log' : 'error');
+                if (!is_array($payload)) {
+                    self::diagnostic('filtered');
+                    return null;
+                }
+            }
+            $context = self::IDENTITY + (array) ($payload['context'] ?? []);
+            $payload['context'] = self::fitBag($context) ?? self::IDENTITY + ['php' => PHP_VERSION, 'sdk' => 'laravel'];
+            foreach (['tags', 'user'] as $key) {
+                if (isset($payload[$key])) $payload[$key] = self::fitBag($payload[$key]) ?: null;
+            }
+            foreach (['message' => $isLog ? 8192 : 2000, 'environment' => 100, 'release' => 100,
+                'type' => 200, 'url' => 2000, 'fingerprint' => 200, 'stacktrace' => 50000, 'level' => 50] as $key => $max) {
+                if (is_string($payload[$key] ?? null)) $payload[$key] = mb_substr($payload[$key], 0, $max);
+            }
+            return $payload;
+        } catch (Throwable $ignored) {
+            self::diagnostic('hook_failed');
+            return null;
+        }
+    }
+
     /** @var array<string,int> per-request duplicate-query counter for N+1 detection */
     private static array $queryCounts = [];
 
@@ -68,6 +216,7 @@ class ErrTap
         $deadline = microtime(true) + self::FLUSH_BUDGET_SECONDS;
         foreach ($pending as $event) {
             if (microtime(true) >= $deadline) {
+                self::diagnostic('flush_timeout');
                 return; // drop the rest rather than hold the worker
             }
             self::deliver($event['url'], $event['body'], $deadline);
@@ -125,6 +274,8 @@ class ErrTap
 
     public static function init(array $options): void
     {
+        self::$queryCounts = [];
+        self::$outbox = [];
         $dsn = $options['dsn'] ?? '';
         $endpoint = $options['endpoint'] ?? null;
         $resolved = self::resolveDsn($dsn, $endpoint);
@@ -176,6 +327,8 @@ class ErrTap
         if (self::$defer && $auth === null) {
             if (count(self::$outbox) < self::OUTBOX_MAX) {
                 self::$outbox[] = ['url' => $url, 'body' => $body];
+            } else {
+                self::diagnostic('buffer_full');
             }
             return null;
         }
@@ -249,6 +402,9 @@ class ErrTap
     {
         if (!self::$cfg || !self::$trackQueries) {
             return;
+        }
+        if (!empty(self::$cfg['traceQueries'])) {
+            self::recordSpan('db.query', $connection ?: 'database', $timeMs);
         }
         if ($timeMs >= (float) self::$cfg['slowQueryMs']) {
             self::sendError([
@@ -353,13 +509,18 @@ class ErrTap
         if (!self::$cfg) {
             return;
         }
+        $payload = self::prepare($payload, $url === self::$cfg['logEndpoint']);
+        if ($payload === null) return;
         $body = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
         if ($body === false) {
+            self::diagnostic('serialization_failed');
             return;
         }
         if (self::$defer) {
             if (count(self::$outbox) < self::OUTBOX_MAX) {
                 self::$outbox[] = ['url' => $url, 'body' => $body];
+            } else {
+                self::diagnostic('buffer_full');
             }
             return;
         }
@@ -386,14 +547,17 @@ class ErrTap
                 $status = 0; // never crash the host app over telemetry
             }
             if ($status >= 200 && $status < 300) {
+                self::diagnostic('accepted', $status);
                 return is_string($response) ? $response : '';
             }
             $retryable = $status === 0 || $status === 408 || $status >= 500;
             if (!$retryable) {
+                self::diagnostic($status === 429 ? 'rate_limited' : 'rejected', $status);
                 return null;
             }
             $backoff = 0.2 * ($attempt + 1);
             if ($attempt >= self::TRANSPORT_RETRIES || microtime(true) + $backoff >= $deadline) {
+                self::diagnostic('unavailable', $status);
                 return null;
             }
             usleep((int) ($backoff * 1_000_000));
@@ -413,7 +577,7 @@ class ErrTap
             CURLOPT_POSTFIELDS => $body,
             CURLOPT_HTTPHEADER => [
                 'Content-Type: application/json',
-                'Authorization: ' . $authorization,
+                ...($authorization !== '' ? ['Authorization: ' . $authorization] : []),
                 'Idempotency-Key: ' . $idempotencyKey,
             ],
             CURLOPT_RETURNTRANSFER => true,

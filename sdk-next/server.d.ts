@@ -4,6 +4,7 @@ export type { ErrTapOptions, CaptureExtra };
 
 export declare function init(options: ErrTapOptions): void;
 export interface NextRequestErrorRequest {
+  headers?: Record<string, string | string[] | undefined> | { get(name: string): string | null };
   path?: string;
   method?: string;
 }
@@ -21,6 +22,11 @@ export declare function onRequestError(
   context?: NextRequestErrorContext,
 ): Promise<void>;
 export {
+  flush,
+  getTraceContext,
+  instrumentFetch,
+  startSpan,
+  checkIn,
   captureException,
   captureMessage,
   captureFeedback,
@@ -28,3 +34,5 @@ export {
   logger,
   resolveDsn,
 } from '@errtap/node';
+
+export type { TraceContext, Span, Diagnostic } from '@errtap/node';

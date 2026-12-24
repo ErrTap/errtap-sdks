@@ -1,4 +1,9 @@
 export {
+  flush,
+  getTraceContext,
+  instrumentFetch,
+  startSpan,
+  addBreadcrumb,
   init,
   captureException,
   captureReactError,
@@ -9,3 +14,5 @@ export {
   resolveDsn,
 } from '@errtap/browser';
 export type { ErrTapOptions, CaptureExtra } from '@errtap/browser';
+
+export type { TraceContext, Span, Diagnostic } from '@errtap/browser';

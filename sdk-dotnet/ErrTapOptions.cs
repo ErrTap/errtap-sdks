@@ -12,6 +12,12 @@ public sealed class ErrTapOptions
     /// <summary>Override for <c>/ingest/error</c>. Required when DSN is a bare key.</summary>
     public string? Endpoint { get; set; }
 
+    public bool TraceHttp { get; set; }
+    public bool ScrubSensitive { get; set; }
+    public Func<IDictionary<string, object?>>? GetContext { get; set; }
+    public Func<System.Text.Json.Nodes.JsonObject, string, bool>? BeforeSend { get; set; }
+    public Action<string, int?>? OnDiagnostic { get; set; }
+
     public string Environment { get; set; } = "production";
     public string? Release { get; set; }
     public IDictionary<string, object?>? Tags { get; set; }

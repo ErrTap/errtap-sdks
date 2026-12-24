@@ -1,156 +1,107 @@
-# Publishing the ErrTap SDKs
+# ErrTap SDK release runbook
 
-Per-package steps live in each SDK’s `DEPLOY.md`. This file is the shared overview.
+Use the tested commit on `ErrTap/observer-app` main. A push there runs app CI and syncs public SDK mirrors. The package releases below are separate, manual steps. Run all shell blocks from the monorepo root. Stop on any failed check. Keep the terminal in the same checkout throughout.
 
-| Package | Dir | Registry | Deploy guide |
-|---|---|---|---|
-| `@errtap/browser` | `sdk/sdk-js-browser` | npm | [DEPLOY.md](./sdk-js-browser/DEPLOY.md) |
-| `@errtap/node` | `sdk/sdk-node` | npm | [DEPLOY.md](./sdk-node/DEPLOY.md) |
-| `@errtap/nestjs` | `sdk/sdk-nestjs` | npm | [DEPLOY.md](./sdk-nestjs/DEPLOY.md) |
-| `@errtap/next` | `sdk/sdk-next` | npm | [DEPLOY.md](./sdk-next/DEPLOY.md) |
-| `@errtap/react-native` | `sdk/sdk-react-native` | npm | [DEPLOY.md](./sdk-react-native/DEPLOY.md) |
-| `errtap/laravel` | `sdk/sdk-laravel-php` | Packagist | [DEPLOY.md](./sdk-laravel-php/DEPLOY.md) |
-| `ErrTap` | `sdk/sdk-dotnet` | NuGet | [DEPLOY.md](./sdk-dotnet/DEPLOY.md) |
+## Release inventory
 
-> `sdk/sdk-js` is shared source only — not published.
+| Registry | Package | Previous | Prepared | Why upgrade |
+|---|---|---|---|---|
+| Packagist | errtap/laravel | v0.3.0 | v0.4.0 | Environment-aware queue control, payload limits, HTTP and query timings |
+| npm | @errtap/browser | 0.5.0 | 0.6.0 | React component stacks, sessions and breadcrumbs |
+| npm | @errtap/node | 0.4.1 | 0.5.0 | Request isolation, server timings and cron check-ins |
+| npm | @errtap/nestjs | 0.4.1 | 0.5.0 | Request IDs in the exception filter and Node 0.5 integration |
+| npm | @errtap/next | 0.5.2 | 0.6.0 | Client and server integrations, React diagnostics and request tracing |
+| npm | @errtap/react-native | 0.4.1 | 0.5.0 | Sessions, buffering and improved fatal reporting |
+| NuGet | ErrTap | 0.2.1 | 0.3.0 | Request timing, Activity correlation and metadata limits |
 
-Current release candidates:
+Versions are already set. Do not bump them again during this release. All SDKs send their name and version on errors and logs. Opt-in session and span records count as logs. See [the SDK feature table](README.md). Roll out the API first, including environment-scoped queue commands and cron run statuses.
 
-| Package | Version |
-|---|---|
-| `@errtap/browser` | `0.5.1` (`0.5.0` published; cuts fields to the ingest DTO caps, e.g. error messages to 2000 chars) |
-| `@errtap/node` | `0.4.2` (cuts fields to the ingest DTO caps, e.g. error messages to 2000 chars) |
-| `@errtap/nestjs` | `0.4.1` |
-| `@errtap/next` | `0.5.2` (published) |
-| `@errtap/react-native` | `0.4.2` (cuts fields to the ingest DTO caps, e.g. error messages to 2000 chars) |
-| `errtap/laravel` | `v0.3.1` (`v0.3.0` published; next tag adds the `ext-curl` requirement, cuts fields to the ingest DTO caps, and keeps SDK context markers and configured tags when a capture passes its own) |
-| `ErrTap` | `0.2.2` (`0.2.1` published; fixes configured tags being dropped, drops over-cap metadata instead of the event) |
+## 1. Preflight
 
-> **No build step.** The npm packages ship the hand-written files declared in each package's
-> `files` field as-is.
+Check that the **CI / Deploy backend** and **Sync SDK mirrors** workflows succeeded for the intended commit. Use Node 24.9+, PHP 8.1+ with curl and mbstring, Composer and the .NET 8 SDK. Use a full Git checkout for the Laravel subtree split. Start with a clean checkout. The commands below only build, validate and inspect packages.
 
----
-
-## One-time setup
-
-**npm** — you need an account that owns the `@errtap` scope:
 ```bash
-npm login
+git fetch origin main --tags
+git status --short
+test -z "$(git status --porcelain)"
+release_sha=$(git rev-parse HEAD)
+test "$release_sha" = "$(git rev-parse origin/main)"
+npm ci
+npm run test:sdk
+npm ls @errtap/browser @errtap/node @errtap/nestjs @errtap/next @errtap/react-native
+composer validate --strict sdk/sdk-laravel-php/composer.json
+php sdk/sdk-laravel-php/tests/check.php
+dotnet run --project sdk/sdk-dotnet-tests/ErrTap.TransportTests.csproj
+dotnet pack sdk/sdk-dotnet/ErrTap.csproj -c Release -o "$(mktemp -d)"
+npm whoami
+for name in browser node nestjs next react-native; do
+  npm view "@errtap/$name" version
+  npm publish -w "@errtap/$name" --access public --dry-run
+done
+curl -fsS https://repo.packagist.org/p2/errtap/laravel.json | node -pe 'JSON.parse(require("fs").readFileSync(0)).packages["errtap/laravel"][0].version'
+curl -fsS https://api.nuget.org/v3-flatcontainer/errtap/index.json
 ```
-Then create the org **on the website** (the CLI can't): https://www.npmjs.com/org/create →
-name `errtap` → pick the free "Unlimited public packages" plan. Skip if the scope already exists
-and your account is a member.
 
-**Packagist** — a free account at https://packagist.org, linked to GitHub.
+If a prepared version is already live, compare its contents and skip that package if they match. Otherwise prepare a fresh version in a reviewed commit. Never overwrite an existing version or move a published tag. Sign into npm with the account that owns the ErrTap scope and have two-factor verification ready.
 
----
+## 2. Laravel first
 
-## Publishing the npm SDKs
-
-Publish only after the release changes are committed and pushed. Confirm authentication with
-`npm whoami`, then run `npm run test:sdk` and the package dry-run.
-
-Scoped packages are private by default, so **the first publish of each needs `--access public`**:
+The mirror workflow is the only writer of each mirror's main branch. Check that the split commit matches the public Laravel mirror, then push **only the version tag**. This triggers Packagist. The Composer manifest deliberately has no version field.
 
 ```bash
-# from the repo root — workspaces let you target by name
+laravel_repo=https://github.com/ErrTap/errtap-laravel.git
+laravel_sha=$(git subtree split --prefix=sdk/sdk-laravel-php "$release_sha")
+mirror_sha=$(git ls-remote "$laravel_repo" refs/heads/main | cut -f1)
+test -n "$laravel_sha" && test "$laravel_sha" = "$mirror_sha" && \
+  git push "$laravel_repo" "$laravel_sha:refs/tags/v0.4.0"
+composer show --all errtap/laravel 0.4.0
+```
+
+If the mirror is behind, rerun **Sync SDK mirrors** on the matching main commit. If the correct tag exists but Composer cannot find it, check the Packagist webhook. Upgrade one staging Laravel app first. Refresh config, restart long-running workers, confirm each worker has the correct `ERRTAP_ENV` and verify command polling in that environment. A legacy worker might still send queue telemetry while failing to claim commands.
+
+## 3. npm packages
+
+Publish the two base packages, then confirm the registry serves each version. The wrappers depend on them.
+
+```bash
 npm publish -w @errtap/browser --access public
 npm publish -w @errtap/node --access public
+npm view @errtap/browser@0.6.0 version
+npm view @errtap/node@0.5.0 version
+```
+
+Only after both checks succeed, publish the remaining packages.
+
+```bash
 npm publish -w @errtap/nestjs --access public
 npm publish -w @errtap/next --access public
 npm publish -w @errtap/react-native --access public
+for name in browser node nestjs next react-native; do
+  npm view "@errtap/$name@latest" version dependencies
+done
 ```
 
-### Releasing an update
-Bump the package version without creating a generic monorepo tag, refresh the lockfile, then publish:
-```bash
-npm version patch -w @errtap/browser --git-tag-version=false  # patch | minor | major
-npm install --package-lock-only --ignore-scripts
-npm publish -w @errtap/browser
-```
+Confirm Next resolves browser ^0.6.0 and Node ^0.5.0. NestJS requires Node SDK ^0.5.0. Confirm the Node package includes `request.js` and React Native includes `telemetry.js`.
 
-For the current coordinated release, publish `browser` and `node` first, then `nestjs` and `next`;
-`react-native` is independent. Never publish a wrapper before the dependency version in its
-`package.json` exists on npm.
+## 4. NuGet
 
-### Dry-run before you ship
-```bash
-npm publish -w @errtap/browser --dry-run  # prints the exact file list that would upload
-```
-
----
-
-## Public mirrors
-
-The SDKs are developed in this repo and mirrored, with history, by
-`.github/workflows/sync-sdk-mirrors.yml` on every push to `main` that touches `sdk/`:
-
-| Mirror | Contents | Used by |
-|---|---|---|
-| [`ErrTap/errtap-sdks`](https://github.com/ErrTap/errtap-sdks) | everything under `sdk/` | npm and NuGet "Repository" / "Issues" links |
-| [`ErrTap/errtap-laravel`](https://github.com/ErrTap/errtap-laravel) | `sdk/sdk-laravel-php/` | Packagist (it needs `composer.json` at a repo root) |
-
-Never commit to a mirror directly — the next sync can't fast-forward and fails. The workflow
-needs the `SDK_MIRROR_TOKEN` secret: a fine-grained personal access token with **Contents:
-read and write** on those two repositories only. Run it by hand from the Actions tab
-(**Sync SDK mirrors → Run workflow**) if a push didn't trigger it.
-
-## Publishing the Laravel SDK (Packagist)
-
-Packagist versions from git tags on `errtap-laravel`. Once the mirror has synced the release
-commit, tag it there:
+Check the trusted publishing policy for owner `ErrTap`, repository `observer-app`, workflow `publish-nuget.yml` and environment `nuget`. The repo secret `NUGET_USER` must match the NuGet profile. This push triggers **Publish .NET SDK to NuGet** through GitHub OIDC. Approve the environment if configured.
 
 ```bash
-git subtree split --prefix=sdk/sdk-laravel-php   # prints the commit the mirror's main points at
-git push https://github.com/ErrTap/errtap-laravel.git <that-sha>:refs/tags/v0.2.0
+test -n "$release_sha" && git tag dotnet-v0.3.0 "$release_sha" && git push origin refs/tags/dotnet-v0.3.0
+curl -fsS https://api.nuget.org/v3-flatcontainer/errtap/index.json
 ```
 
-With the Packagist GitHub webhook enabled the new version appears within a minute; otherwise
-press **Update** on https://packagist.org/packages/errtap/laravel.
+Wait for the successful workflow and NuGet indexing. If the job failed before publishing, fix the configuration and rerun the tagged job.
 
-> `composer.json` intentionally has **no `version` field** — Packagist takes the version from the
-> git tag, which is the correct pattern. Don't add one.
+## 5. Consumer verification and rollback
 
----
+Install each exact prepared version in a disposable or staging consumer. Pre-1.0 caret ranges may require an explicit upgrade. Keep a copy of the previous lockfile.
 
-## Publishing the .NET SDK (NuGet)
+1. Send a staging error and log. Confirm they appear in the intended project and environment, including SDK identity, matching release, and request or trace ID. An ingest acceptance alone is insufficient.
+2. Check a mapped React exception with the matching release and upload token. Keep upload tokens and heartbeat URLs server-side.
+3. Opt into sessions on one staging client. Confirm a session log and a fatal event share an ID. For server timings, verify a named HTTP span and database span. Monitor log rate limits before expanding.
+4. On an isolated staging cron monitor, send a start and completion with the same run ID. Check status and duration. Verify the Laravel control environment independently.
+5. If a regression occurs, pause subsequent packages and pin the previous working package and lockfile in affected consumers. Roll back related wrappers and their base SDKs together. Keep legacy Laravel queue control disabled until a compatible agent is available. Restart workers and redeploy consumers. Ship corrected versions through a new commit and new tags.
 
-The package lives at `sdk/sdk-dotnet` (`PackageId: ErrTap`). It publishes from GitHub Actions
-with **Trusted Publishing** (`.github/workflows/publish-nuget.yml`): no NuGet API key is stored
-anywhere. The workflow exchanges a short-lived GitHub OIDC token for a one-hour key.
-
-One-time setup:
-
-1. nuget.org → your username → **Trusted Publishing** → add a policy: owner = the account or
-   organization that will own `ErrTap`, Repository Owner `ErrTap`, Repository `observer-app`,
-   Workflow File `publish-nuget.yml` (file name only), Environment `nuget`. Include the scope for
-   **publishing new packages** so the first `ErrTap` push is allowed.
-2. GitHub → repo Settings → Secrets and variables → Actions → add `NUGET_USER` = your nuget.org
-   **profile name** (not your email).
-3. Optional: repo Settings → Environments → `nuget` → required reviewers, for a manual approval
-   before every push.
-
-To release, bump `<Version>` in `ErrTap.csproj`, commit, then push a matching tag — the workflow
-fails if the tag and the csproj disagree:
-
-```bash
-git tag dotnet-v0.2.0 && git push origin dotnet-v0.2.0
-```
-
-A policy on a private repo starts temporarily active for 7 days and becomes permanent after its
-first successful publish; if nothing publishes in that window, restart it from the policy page. Same subtree-split option as Laravel if you
-want a standalone `errtap-dotnet` repo for NuGet Source Link / symbols.
-
----
-
-## Verify a published package
-
-```bash
-npm view @errtap/browser version              # npm
-composer show errtap/laravel                  # after `composer require` in a test project
-dotnet package search ErrTap                  # NuGet
-```
-
-## Versioning note
-Versions are independent — a browser-SDK fix doesn't need a Node-SDK bump. Match versions only
-when they are genuinely part of the same release, and always update wrapper dependency ranges.
+For future versions, update package manifests, matching identity constants, wrapper ranges, application dependencies, and SDK docs together. Run `node sdk/sync.mjs`, `npm install --package-lock-only --ignore-scripts`, tests and dry-runs before committing.

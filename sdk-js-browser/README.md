@@ -2,7 +2,7 @@
 
 Browser SDK for [ErrTap](https://www.errtap.com). Captures uncaught errors and unhandled promise rejections, sends structured logs and user feedback, and reports Core Web Vitals from real visitors. No dependencies.
 
-- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (current: 0.5.0)
+- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source version 0.6.0)
 - Docs: [docs.errtap.com/platforms/browser](https://docs.errtap.com/platforms/browser)
 - Using Next.js? Install [`@errtap/next`](../sdk-next) instead; it wraps this package.
 
@@ -199,3 +199,31 @@ Import `captureReactError` from `@errtap/browser` and call
 If you own the React root, you can also pass it as `onRecoverableError` to
 `hydrateRoot`. Frameworks such as Next.js manage their own roots. Global error
 listeners can only capture the component stack when the framework attaches it.
+
+## Diagnostics and tracing in 0.6.0
+
+These options require SDK 0.6.0 or later. Check the published package version before upgrading.
+
+### Request context and delivery
+
+`init` accepts these optional settings for errors and logs. SDK identity is stamped after filtering.
+
+| Setting | Behaviour |
+|---|---|
+| `getContext` | Return request-local values such as `requestId` and `traceId`. A nested `user` goes on error events only. |
+| `beforeSend` | A synchronous function of `(event, kind)`. Return the edited JSON object to send it or `null` to drop it. Exceptions discard the event. |
+| `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Free text, stack traces and email addresses may still contain personal data. |
+| `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
+| `bufferOffline` | Opt into a memory buffer of 20 error/log envelopes for transient failures. Call `flush()` when connectivity returns. Re-initializing or closing the process discards the buffer. |
+
+Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
+
+`instrumentFetch(fetch, { propagateTo: ['https://api.example.com'] })` returns a fetch wrapper that times each call. Pass an empty list to omit trace propagation. Only add trusted, exact origins that accept the `traceparent` header, including CORS preflights. No global fetch patch is required.
+
+### Sessions and breadcrumbs
+
+Set `sessions: true` to emit one anonymous `errtap.session` log per initialization. Initialize once per page or app launch and supply a release and environment that match the deployment marker. This measures instrumented launches. Each start consumes one log. Fatal events must use `level: 'fatal'` or `'critical'` to count as crashes.
+
+Call `addBreadcrumb('checkout opened', { step: 1 })` before important actions. Up to 20 recent entries are attached to the next errors. Only use non-sensitive labels and small payloads.
+
+Browser clients also try to flush the memory buffer on the browser's online event.

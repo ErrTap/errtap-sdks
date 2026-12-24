@@ -1,7 +1,8 @@
 import { Catch } from '@nestjs/common';
 import { APP_FILTER, BaseExceptionFilter } from '@nestjs/core';
 import {
-  init,
+  init as nodeInit,
+  getTraceContext,
   captureException,
   captureMessage,
   captureFeedback,
@@ -18,11 +19,12 @@ export class ErrTapExceptionFilter extends BaseExceptionFilter {
   catch(exception, host) {
     const status = typeof exception?.getStatus === 'function' ? exception.getStatus() : undefined;
     if (typeof status !== 'number' || status >= 500) {
-      if (exception instanceof Error) {
-        void captureException(exception);
-      } else {
-        void captureException(new Error(String(exception)));
-      }
+      const request = host.getType?.() === 'http' ? host.switchToHttp().getRequest() : null;
+      const context = getTraceContext(request?.headers);
+      if (request?.id && !context.requestId) context.requestId = String(request.id).slice(0, 128);
+      void captureException(exception instanceof Error ? exception : new Error(String(exception)), {
+        context, url: request?.routeOptions?.url ?? request?.route?.path,
+      });
     }
     super.catch(exception, host);
   }
@@ -47,3 +49,9 @@ export class ErrTapModule {
 }
 
 export { init, captureException, captureMessage, captureFeedback, lastEventId, logger, resolveDsn };
+
+function init(options) {
+  return nodeInit(options, 'nestjs');
+}
+export { checkIn, flush, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';
+export { addBreadcrumb, requestContext, requestMiddleware, withRequest } from '@errtap/node/request.js';

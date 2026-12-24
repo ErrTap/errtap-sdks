@@ -1,6 +1,7 @@
-import { configure, captureException, captureFeedback, captureMessage, lastEventId, logger, resolveDsn } from './core.js';
+import { transportFetch } from './telemetry.js';
+import { configure, captureException, captureFeedback, captureMessage, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn } from './core.js';
 
-export { captureException, captureFeedback, captureMessage, lastEventId, logger, resolveDsn };
+export { captureException, captureFeedback, captureMessage, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
 
 // re-init (e.g. in tests or hot-reload) would otherwise stack a duplicate pair of
 // these listeners on `process` every call; drop the prior pair first.
@@ -30,9 +31,12 @@ async function reportFatal(report) {
 /**
  * @param {{ dsn: string, endpoint?: string, environment?: string, release?: string, tags?: object, exitOnFatal?: boolean }} options
  */
-export function init(options = {}) {
+export function init(options = {}, adapter) {
   const exitOnFatal = options.exitOnFatal !== false;
-  configure(options, () => ({ context: { node: process.version, platform: process.platform } }));
+  const identity = adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.0' }
+    : adapter === 'nestjs' ? { sdkName: '@errtap/nestjs', sdkVersion: '0.5.0' }
+    : { sdkName: '@errtap/node', sdkVersion: '0.5.0' };
+  configure(options, () => ({ context: { node: process.version, platform: process.platform } }), {}, {}, identity);
 
   // Edge / workers expose a partial `process` without EventEmitter APIs.
   const canHookProcess =
@@ -46,15 +50,17 @@ export function init(options = {}) {
       if (!exitOnFatal) return void captureException(err);
       // listening suppresses Node's own crash output, so print it ourselves
       console.error(err);
-      await reportFatal(() => captureException(err));
+      await reportFatal(() => captureException(err, { level: 'fatal' }));
       if (typeof process.exit === 'function') process.exit(1);
     };
     rejectionHandler = async (reason) => {
+      const fatal = exitOnFatal && rejectionsAreFatal();
+      const extra = fatal ? { level: 'fatal' } : {};
       const report = () =>
         reason instanceof Error
-          ? captureException(reason)
-          : captureMessage(`Unhandled rejection: ${String(reason)}`);
-      if (!exitOnFatal || !rejectionsAreFatal()) return void report();
+          ? captureException(reason, extra)
+          : captureMessage(`Unhandled rejection: ${String(reason)}`, extra);
+      if (!fatal) return void report();
       console.error(reason);
       await reportFatal(report);
       if (typeof process.exit === 'function') process.exit(1);
@@ -62,4 +68,17 @@ export function init(options = {}) {
     process.on('uncaughtException', uncaughtHandler);
     process.on('unhandledRejection', rejectionHandler);
   }
+}
+
+/** Server-only cron heartbeat. The URL token is the credential. Never forward a DSN. */
+export async function checkIn(url, { status = 'success', runId, durationMs, error } = {}) {
+  try {
+    const res = await transportFetch(url, {
+      method: 'POST', redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({ status, runId: runId?.slice(0, 100), durationMs, error: error?.slice(0, 1000) }),
+    });
+    return res.ok;
+  } catch { return false; }
 }

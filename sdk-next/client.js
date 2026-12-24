@@ -1,5 +1,15 @@
+import { init as browserInit } from '@errtap/browser';
+
+export function init(options) {
+  return browserInit(options, 'next');
+}
+
 export {
-  init,
+  addBreadcrumb,
+  flush,
+  getTraceContext,
+  instrumentFetch,
+  startSpan,
   captureException,
   captureReactError,
   captureMessage,

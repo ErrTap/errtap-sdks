@@ -177,7 +177,7 @@ The token in the URL authenticates the ping.
 
 ## Requirements
 
-- PHP 8.1 or later with the `curl` extension.
+- PHP 8.1 or later with the `curl` and `mbstring` extensions.
 - Laravel with package auto-discovery. The exception hook differs between Laravel 11+ and 10 and earlier (see Quick start).
 
 ## Links
@@ -189,3 +189,41 @@ The token in the URL authenticates the ping.
 ## License
 
 MIT
+
+## Diagnostics and tracing in 0.4.0
+
+These options require SDK 0.4.0 or later. Check the published package version before upgrading.
+
+### Worker upgrades
+
+Set `ERRTAP_ENV` explicitly for each worker pool, refresh cached config, and restart long-running workers after upgrading. Command claims and acknowledgements now send that environment. Workers ignore commands for other environments. Use the new backend before enabling remote control.
+
+### Request context, diagnostics and spans
+
+Enable `ERRTAP_SCRUB_SENSITIVE=true` to hide common credential fields and strip URL parameters on errors and logs. Free text and SQL may still contain personal data. The following optional hooks run synchronously after initialization. A failed filter drops its event.
+
+```php
+use ErrTap\ErrTap;
+
+ErrTap::beforeSend(static function (array $event, string $kind): ?array {
+    unset($event['context']['private']);
+    return $event;
+});
+ErrTap::onDiagnostic(static function (array $result): void {
+    // Inspect outcome and status locally, outside the ErrTap logger.
+});
+```
+
+HTTP events receive a trace ID and any validated incoming request ID. `ErrTap::getContextUsing(fn () => [...])` replaces that context provider. Read live request values inside the callback. Include `user` only for error tracking.
+
+`ERRTAP_TRACE_HTTP=true` records the route template, status and elapsed time. `ERRTAP_TRACE_QUERIES=true` with database monitoring enabled emits one span per query with the connection name. Each timing uses one log and can increase traffic substantially. To record custom durations, call `ErrTap::recordSpan('custom', 'checkout', $durationMs)`.
+
+### Cron runs
+
+Use a server-side heartbeat URL and a unique ID for each job. Pass the same ID to both calls. On failure use `'failure'` and a sanitized error summary. The return value indicates HTTP delivery.
+
+```php
+$runId = bin2hex(random_bytes(16));
+ErrTap::checkIn($heartbeatUrl, 'start', $runId);
+ErrTap::checkIn($heartbeatUrl, 'success', $runId, $durationMs);
+```

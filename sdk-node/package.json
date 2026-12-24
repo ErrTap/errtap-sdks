@@ -1,13 +1,15 @@
 {
   "name": "@errtap/node",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "ErrTap Node.js error tracking SDK",
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
   "files": [
     "index.js",
-    "index.d.ts"
+    "index.d.ts",
+    "request.js",
+    "request.d.ts"
   ],
   "engines": {
     "node": ">=18"

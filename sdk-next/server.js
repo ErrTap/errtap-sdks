@@ -1,5 +1,6 @@
 import {
   init as nodeInit,
+  getTraceContext,
   captureException,
   captureMessage,
   captureFeedback,
@@ -14,17 +15,17 @@ import {
  * @param {import('@errtap/node').ErrTapOptions} options
  */
 export function init(options) {
-  return nodeInit({ exitOnFatal: false, ...options });
+  return nodeInit({ exitOnFatal: false, ...options }, 'next');
 }
 
 /**
  * Next.js instrumentation hook for request-time server errors.
- * Header values are deliberately excluded because they may contain credentials.
+ * Only validated request and trace IDs are read from the headers.
  */
 export async function onRequestError(error, request = {}, context = {}) {
   const captured = error instanceof Error ? error : new Error(String(error));
   await captureException(captured, {
-    url: request.path,
+    url: request.path?.split(/[?#]/, 1)[0],
     tags: {
       method: request.method,
       routerKind: context.routerKind,
@@ -32,6 +33,7 @@ export async function onRequestError(error, request = {}, context = {}) {
       renderSource: context.renderSource,
     },
     context: {
+      ...getTraceContext(request.headers),
       routePath: context.routePath,
       renderType: context.renderType,
       revalidateReason: context.revalidateReason,
@@ -40,3 +42,4 @@ export async function onRequestError(error, request = {}, context = {}) {
 }
 
 export { captureException, captureMessage, captureFeedback, lastEventId, logger, resolveDsn };
+export { checkIn, flush, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';

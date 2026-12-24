@@ -1,6 +1,6 @@
-import { configure, captureException, captureFeedback, captureMessage, lastEventId, logger, resolveDsn, sendVitals } from './core.js';
+import { configure, captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn, sendVitals } from './core.js';
 
-export { captureException, captureFeedback, captureMessage, lastEventId, logger, resolveDsn };
+export { captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
 
 /** Use as a React root callback or pass the info from componentDidCatch. */
 export function captureReactError(error, info, extra = {}) {
@@ -23,7 +23,7 @@ let vitalsInstalled = false;
 /**
  * @param {{ dsn: string, endpoint?: string, environment?: string, release?: string, tags?: object, vitals?: boolean, vitalsSampleRate?: number }} options
  */
-export function init(options) {
+export function init(options, adapter) {
   configure(
     options,
     () => ({
@@ -34,6 +34,7 @@ export function init(options) {
     { keepalive: true },
     // ponytail: a fixed per-page cap and dedupe window; make them options if a customer needs to tune them
     { dedupeMs: 60_000, maxPerMinute: 60, keepaliveMaxBytes: 60 * 1024 },
+    adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.0' } : { sdkName: '@errtap/browser', sdkVersion: '0.6.0' },
   );
   if (typeof window === 'undefined') return;
   if (!vitalsInstalled && options?.vitals !== false && Math.random() < (options?.vitalsSampleRate ?? 1)) {
@@ -46,6 +47,7 @@ export function init(options) {
   }
   if (listenersInstalled) return;
   listenersInstalled = true;
+  window.addEventListener('online', flush);
   window.addEventListener('error', (e) => {
     if (e.error) captureReactError(e.error, e);
     else captureMessage(String(e.message || 'Unknown error'), { url: e.filename });

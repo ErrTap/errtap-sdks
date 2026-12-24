@@ -4,6 +4,11 @@ import type { ErrTapOptions, CaptureExtra } from '@errtap/node';
 
 export type { ErrTapOptions, CaptureExtra };
 export {
+  flush,
+  getTraceContext,
+  instrumentFetch,
+  startSpan,
+  checkIn,
   init,
   captureException,
   captureMessage,
@@ -20,3 +25,6 @@ export declare class ErrTapExceptionFilter implements ExceptionFilter {
 export declare class ErrTapModule {
   static forRoot(options: ErrTapOptions): DynamicModule;
 }
+
+export type { TraceContext, Span, Diagnostic } from '@errtap/node';
+export { addBreadcrumb, requestContext, requestMiddleware, withRequest } from '@errtap/node/request.js';

@@ -2,7 +2,7 @@
 
 Node.js SDK for [ErrTap](https://www.errtap.com). Captures uncaught exceptions and unhandled promise rejections, and sends handled errors, structured logs and user feedback. No dependencies.
 
-- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (current: 0.4.1)
+- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source version 0.5.0)
 - Docs: [docs.errtap.com/platforms/nodejs](https://docs.errtap.com/platforms/nodejs)
 - Framework wrappers built on this package: [`@errtap/nestjs`](../sdk-nestjs), [`@errtap/next`](../sdk-next) (server side)
 
@@ -173,3 +173,56 @@ The token in the URL authenticates the ping; no DSN header is needed.
 ## License
 
 MIT
+
+## Diagnostics and tracing in 0.5.0
+
+These options require SDK 0.5.0 or later. Check the published package version before upgrading.
+
+### Request context and delivery
+
+`init` accepts these optional settings for errors and logs. SDK identity is stamped after filtering.
+
+| Setting | Behaviour |
+|---|---|
+| `getContext` | Return request-local values such as `requestId` and `traceId`. A nested `user` goes on error events only. |
+| `beforeSend` | A synchronous function of `(event, kind)`. Return the edited JSON object to send it or `null` to drop it. Exceptions discard the event. |
+| `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Free text, stack traces and email addresses may still contain personal data. |
+| `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
+| `bufferOffline` | Opt into a memory buffer of 20 error/log envelopes for transient failures. Call `flush()` when connectivity returns. Re-initializing or closing the process discards the buffer. |
+
+Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
+
+`instrumentFetch(fetch, { propagateTo: ['https://api.example.com'] })` returns a fetch wrapper that times each call. Pass an empty list to omit trace propagation. Only add trusted, exact origins that accept the `traceparent` header, including CORS preflights. No global fetch patch is required.
+
+### Isolated Node requests
+
+Use the Node-only request entrypoint with Express or Connect. Each request gets an isolated async context and one HTTP span. Add middleware once, before the routes it should monitor.
+
+```js
+import { init } from '@errtap/node';
+import { requestContext, requestMiddleware } from '@errtap/node/request.js';
+
+init({ dsn: process.env.ERRTAP_DSN, getContext: requestContext });
+app.use('/orders', requestMiddleware('/orders'));
+```
+
+The request entrypoint also exports `withRequest({ requestId }, fn)` for background jobs and `addBreadcrumb(message)` for the current isolated scope. Parse incoming IDs with `getTraceContext(request.headers)` from the main package.
+
+### Cron runs
+
+Keep the full heartbeat URL server-side. Use a fresh run ID per execution and reuse it for completion. A check-in returns a boolean. Send only a sanitized summary on failure.
+
+```js
+import { checkIn } from '@errtap/node';
+import { randomUUID } from 'node:crypto';
+
+const runId = randomUUID();
+await checkIn(process.env.ERRTAP_HEARTBEAT_URL, { status: 'start', runId });
+try {
+  await runJob();
+  await checkIn(process.env.ERRTAP_HEARTBEAT_URL, { status: 'success', runId });
+} catch (error) {
+  await checkIn(process.env.ERRTAP_HEARTBEAT_URL, { status: 'failure', runId, error: 'Job failed' });
+  throw error;
+}
+```

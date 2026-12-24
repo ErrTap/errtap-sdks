@@ -10,6 +10,7 @@ await CapsSendsInFlight();
 await LogRateLimitDoesNotPauseErrors();
 await EventTagsMergeWithConfiguredTags();
 await OversizedMetadataIsDroppedNotTheEvent();
+await DiagnosticsAndSpans();
 
 Console.WriteLine("ErrTap .NET transport tests passed");
 
@@ -175,6 +176,42 @@ static async Task OversizedMetadataIsDroppedNotTheEvent()
     Assert(body.GetProperty("tags").GetProperty("route").GetString() == "/checkout", "bags under the cap are untouched");
 }
 
+static async Task DiagnosticsAndSpans()
+{
+    var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.Accepted));
+    using var http = new HttpClient(handler);
+    var outcomes = new List<string>();
+    using var client = new ErrTapClient(new ErrTapOptions
+    {
+        Dsn = "https://et_key@example.invalid/1",
+        ScrubSensitive = true,
+        GetContext = () => new Dictionary<string, object?> { ["requestId"] = "req-id", ["user"] = new { id = 5 } },
+        BeforeSend = (data, kind) => {
+            data["context"]!["sdkVersion"] = "fake";
+            return data["message"]?.GetValue<string>() != "drop";
+        },
+        OnDiagnostic = (outcome, _) => outcomes.Add(outcome),
+    }, http);
+    using var activity = new System.Diagnostics.Activity("checkout").Start();
+    client.CaptureMessage("drop");
+    client.Info("event", new Dictionary<string, object?> { ["authorization"] = "private" });
+    client.RecordSpan("db.query", "products", TimeSpan.FromMilliseconds(13));
+    client.CaptureMessage("boom");
+    await client.FlushAsync();
+    Assert(outcomes.Contains("filtered") && handler.Attempts == 3, "filtered events are never sent");
+    var log = JsonDocument.Parse(handler.Bodies[0]).RootElement;
+    var ctx = log.GetProperty("context");
+    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.3.0", "version protected");
+    Assert(ctx.GetProperty("authorization").GetString() == "[redacted]" && !log.TryGetProperty("user", out _), "scrubs log");
+    var span = JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("context");
+    Assert(span.GetProperty("traceId").GetString() == activity.TraceId.ToString(), "activity trace");
+    Assert(span.GetProperty("durationMs").GetDouble() == 13, "span duration");
+    var error = JsonDocument.Parse(handler.Bodies[2]).RootElement;
+    Assert(error.GetProperty("user").GetProperty("id").GetInt32() == 5, "error user");
+    Assert(await client.CheckInAsync("https://example.invalid/ingest/heartbeat/test", "start", "run1"), "heartbeat sent");
+    Assert(handler.Authorization == null, "heartbeat uses URL token alone");
+}
+
 static ErrTapClient NewClient(HttpClient http) => new(
     new ErrTapOptions
     {
@@ -201,7 +238,7 @@ sealed class RecordingHandler(Func<int, HttpResponseMessage> response) : HttpMes
     {
         Attempts++;
         Authorization = request.Headers.Authorization?.ToString();
-        IdempotencyKeys.Add(request.Headers.GetValues("Idempotency-Key").SingleOrDefault());
+        IdempotencyKeys.Add(request.Headers.TryGetValues("Idempotency-Key", out var values) ? values.SingleOrDefault() : null);
         Bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
         return response(Attempts);
     }

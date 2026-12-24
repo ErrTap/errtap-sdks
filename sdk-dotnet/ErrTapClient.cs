@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
@@ -15,6 +17,131 @@ public sealed class ErrTapClient : IDisposable
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
+
+    private readonly ErrTapOptions _options;
+    internal bool TraceHttp => _options.TraceHttp;
+    private static readonly string SdkVersion = typeof(ErrTapClient).Assembly.GetName().Version!.ToString(3);
+    [ThreadStatic] private static bool _reporting;
+    [ThreadStatic] private static bool _preparing;
+
+    private void Diagnostic(string outcome, int? status = null)
+    {
+        if (_reporting || _options.OnDiagnostic == null) return;
+        _reporting = true;
+        try { _options.OnDiagnostic(outcome, status); }
+        catch { /* user hook */ }
+        finally { _reporting = false; }
+    }
+
+    private static void Scrub(JsonNode? node)
+    {
+        if (node is JsonArray array)
+        {
+            foreach (var item in array) Scrub(item);
+        }
+        if (node is not JsonObject obj) return;
+        foreach (var (key, value) in obj.ToArray())
+        {
+            var lower = key.ToLowerInvariant();
+            if (SensitiveKeys.Any(lower.Contains)) obj[key] = "[redacted]";
+            else if (lower is "url" or "uri" or "href" or "referrer" && value is JsonValue text && text.TryGetValue<string>(out var url))
+                obj[key] = url.Split('?', '#')[0];
+            else Scrub(value);
+        }
+    }
+
+    private static readonly string[] SensitiveKeys = ["password", "passphrase", "secret", "authorization", "cookie", "token", "api-key", "apikey", "api_key"];
+
+    private static readonly Dictionary<string, int> FieldLimits = new()
+    {
+        ["url"] = 2000, ["environment"] = 100, ["release"] = 100,
+        ["type"] = 200, ["level"] = 50, ["stacktrace"] = 50000, ["fingerprint"] = 200,
+    };
+
+    private static void Stamp(JsonObject context)
+    {
+        context["sdkName"] = "ErrTap";
+        context["sdkVersion"] = SdkVersion;
+    }
+
+    private string? Prepare(object payload, bool log)
+    {
+        var data = JsonSerializer.SerializeToNode(payload, JsonOpts)!.AsObject();
+        var context = data["context"] as JsonObject ?? new JsonObject();
+        if (context.Parent == null) data["context"] = context;
+        if (_options.GetContext?.Invoke() is { } scope)
+        {
+            foreach (var (key, value) in scope)
+            {
+                if (key == "user")
+                {
+                    if (!log) data["user"] ??= JsonSerializer.SerializeToNode(FitBag(value), JsonOpts);
+                }
+                else context[key] ??= JsonSerializer.SerializeToNode(value, JsonOpts);
+            }
+        }
+        if (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity)
+        {
+            context["traceId"] ??= activity.TraceId.ToString();
+            context["spanId"] ??= activity.SpanId.ToString();
+            if (activity.ParentSpanId != default) context["parentSpanId"] ??= activity.ParentSpanId.ToString();
+        }
+        Stamp(context);
+        if (_options.ScrubSensitive) Scrub(data);
+        if (_options.BeforeSend?.Invoke(data, log ? "log" : "error") == false) return null;
+        if (data["message"] is JsonValue message && message.TryGetValue<string>(out var content))
+            data["message"] = Truncate(content, log ? 8192 : 2000);
+        foreach (var (field, max) in FieldLimits)
+            if (data[field] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > max)
+                data[field] = Truncate(text, max);
+        foreach (var field in new[] { "tags", "user" })
+            if (data[field] != null && FitBag(data[field]) == null) data.Remove(field);
+        context = data["context"] as JsonObject ?? new JsonObject();
+        Stamp(context);
+        if (FitBag(context) is null)
+        {
+            context = new JsonObject { ["sdk"] = "dotnet", ["dotnet"] = Environment.Version.ToString() };
+            Stamp(context);
+        }
+        if (context.Parent == null) data["context"] = context;
+        return data.ToJsonString(JsonOpts);
+    }
+
+    /// <summary>Record a span with a low-cardinality name, never raw SQL or a request body.</summary>
+    public void RecordSpan(string operation, string name, TimeSpan elapsed, bool failed = false, int? statusCode = null, string? requestId = null)
+    {
+        var context = new Dictionary<string, object?>
+        {
+            ["operation"] = operation, ["name"] = Truncate(name, 200), ["durationMs"] = Math.Max(0, elapsed.TotalMilliseconds),
+            ["status"] = failed ? "error" : "ok", ["statusCode"] = statusCode, ["requestId"] = requestId,
+        };
+        if (operation != "http.server" && Activity.Current != null)
+        {
+            context["spanId"] = ActivitySpanId.CreateRandom().ToString();
+            context["parentSpanId"] = Activity.Current.SpanId.ToString();
+        }
+        if (Activity.Current == null)
+        {
+            context["traceId"] = ActivityTraceId.CreateRandom().ToString();
+            context["spanId"] = ActivitySpanId.CreateRandom().ToString();
+        }
+        Info("errtap.span", context);
+    }
+
+    /// <summary>Post a heartbeat to a configured token URL without attaching an ErrTap DSN.</summary>
+    public async Task<bool> CheckInAsync(string url, string status = "success", string? runId = null, int? durationMs = null, string? error = null)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url);
+            var payload = new { status, runId = runId == null ? null : Truncate(runId, 100), durationMs, error = error == null ? null : Truncate(error, 1000) };
+            request.Content = new StringContent(JsonSerializer.Serialize(payload, JsonOpts), Encoding.UTF8, "application/json");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var response = await _http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            return response.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
 
     private const int TransportRetries = 2;
     // When the host is failing, every request throws. Past this many unfinished sends,
@@ -44,6 +171,7 @@ public sealed class ErrTapClient : IDisposable
 
     public ErrTapClient(ErrTapOptions options, HttpClient? httpClient = null)
     {
+        _options = options;
         var resolved = DsnResolver.Resolve(options.Dsn, options.Endpoint);
 
         _dsnKey = resolved?.Key;
@@ -137,16 +265,25 @@ public sealed class ErrTapClient : IDisposable
 
     private void PostJson(string url, object payload)
     {
-        if (_pausedUntilTicks.TryGetValue(url, out var until) && DateTime.UtcNow.Ticks < until) return;
-        if (_inFlight.GetValueOrDefault(url) >= MaxInFlight) return;
+        if (_preparing || _reporting) return;
+        if (_pausedUntilTicks.TryGetValue(url, out var until) && DateTime.UtcNow.Ticks < until) { Diagnostic("paused"); return; }
+        if (_inFlight.GetValueOrDefault(url) >= MaxInFlight) { Diagnostic("busy"); return; }
         string body;
         try
         {
-            body = JsonSerializer.Serialize(payload, JsonOpts);
+            _preparing = true;
+            var prepared = Prepare(payload, url == _logEndpoint);
+            if (prepared == null) { Diagnostic("filtered"); return; }
+            body = prepared;
         }
         catch
         {
+            Diagnostic("preparation_failed");
             return;
+        }
+        finally
+        {
+            _preparing = false;
         }
 
         var id = Interlocked.Increment(ref _nextPendingId);
@@ -177,10 +314,11 @@ public sealed class ErrTapClient : IDisposable
                 req.Content = new StringContent(body, Encoding.UTF8, "application/json");
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 using var res = await _http.SendAsync(req, timeout.Token).ConfigureAwait(false);
-                if (res.IsSuccessStatusCode) return;
+                if (res.IsSuccessStatusCode) { Diagnostic("accepted", (int)res.StatusCode); return; }
                 var status = (int) res.StatusCode;
                 if (status == 429)
                 {
+                    Diagnostic("rate_limited", status);
                     var retryAfter = res.Headers.RetryAfter;
                     var wait = retryAfter?.Delta
                         ?? (retryAfter?.Date is { } at ? at - DateTimeOffset.UtcNow : (TimeSpan?)null)
@@ -198,7 +336,11 @@ public sealed class ErrTapClient : IDisposable
                 // throws into the host application.
             }
 
-            if (!shouldRetry || attempt >= TransportRetries) return;
+            if (!shouldRetry || attempt >= TransportRetries)
+            {
+                Diagnostic(shouldRetry ? "unavailable" : "rejected");
+                return;
+            }
             await Task.Delay(200 * (attempt + 1)).ConfigureAwait(false);
         }
     }

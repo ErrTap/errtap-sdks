@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Http;
 
 namespace ErrTap;
@@ -19,15 +21,19 @@ public sealed class ErrTapMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
+        var start = Stopwatch.GetTimestamp();
+        var failed = false;
         try
         {
             await _next(context).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
+            failed = true;
             _client.CaptureException(ex, new Dictionary<string, object?>
             {
-                ["url"] = $"{context.Request.Path}{context.Request.QueryString}",
+                ["url"] = context.Request.Path.ToString(),
+                ["context"] = new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier },
                 ["tags"] = new Dictionary<string, object?>
                 {
                     ["method"] = context.Request.Method,
@@ -35,6 +41,16 @@ public sealed class ErrTapMiddleware
                 },
             });
             throw;
+        }
+        finally
+        {
+            if (_client.TraceHttp)
+            {
+                var status = failed ? 500 : context.Response.StatusCode;
+                var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)";
+                _client.RecordSpan("http.server", $"{context.Request.Method} {route}", Stopwatch.GetElapsedTime(start),
+                    status >= 400, status, context.TraceIdentifier);
+            }
         }
     }
 }
