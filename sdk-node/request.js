@@ -2,8 +2,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { getTraceContext, startSpan } from './index.js';
+import { requestScope } from './scope.js';
 
 const store = new AsyncLocalStorage();
+requestScope.current = () => store.getStore();
 
 /** Pass to init({ getContext: requestContext }). */
 export function requestContext() {

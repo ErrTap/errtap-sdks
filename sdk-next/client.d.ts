@@ -1,5 +1,6 @@
 export {
   flush,
+  getDeliveryStats,
   getTraceContext,
   instrumentFetch,
   startSpan,
@@ -15,4 +16,4 @@ export {
 } from '@errtap/browser';
 export type { ErrTapOptions, CaptureExtra } from '@errtap/browser';
 
-export type { TraceContext, Span, Diagnostic } from '@errtap/browser';
+export type { TraceContext, Span, Diagnostic, DeliveryStats } from '@errtap/browser';

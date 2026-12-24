@@ -4,11 +4,11 @@ Official SDKs for [ErrTap](https://www.errtap.com): error tracking, logs, Web Vi
 
 | Package | Platform | Source version | Install | Docs |
 | --- | --- | --- | --- | --- |
-| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.0 | `npm i @errtap/browser` | [Browser](https://docs.errtap.com/platforms/browser) |
-| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.0 | `npm i @errtap/node` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
-| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.0 | `npm i @errtap/next` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
-| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.0 | `npm i @errtap/nestjs` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
-| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.0 | `npm i @errtap/react-native` | [React Native](https://docs.errtap.com/platforms/react-native) |
+| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.1 | `npm i @errtap/browser` | [Browser](https://docs.errtap.com/platforms/browser) |
+| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.1 | `npm i @errtap/node` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
+| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.1 | `npm i @errtap/next` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
+| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.1 | `npm i @errtap/nestjs` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
+| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.1 | `npm i @errtap/react-native` | [React Native](https://docs.errtap.com/platforms/react-native) |
 | [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.0 | `composer require errtap/laravel` | [Laravel](https://docs.errtap.com/platforms/laravel) |
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.0 | `dotnet add package ErrTap` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 
@@ -32,6 +32,7 @@ Source versions can lead the public registries. Check the package manager for av
 | Session starts | opt-in | no | client | no | opt-in | no | no |
 | Operation spans | yes | yes | yes | yes | yes | yes | yes |
 | Cron run helper | no | yes | server | yes | no | yes | yes |
+| Local delivery counters | opt-in | opt-in | opt-in | opt-in | opt-in | no | no |
 | Memory buffer for transient failures | opt-in | opt-in | opt-in | opt-in | opt-in | no | no |
 
 Session and span reporting is optional and uses the log quota. Cron heartbeats are plain HTTP pings to a monitor URL and work from any language.
@@ -59,7 +60,8 @@ All SDKs follow these rules:
 - **Never break the host app.** A missing or invalid DSN turns the SDK into a no-op, and send failures are swallowed.
 - **Same DSN format.** `https://et_<key>@<host>/<project>`, or a bare `et_…` key together with an explicit `endpoint`.
 - **Idempotent sends.** Every error or log carries an `Idempotency-Key`, so retries are stored once.
-- **Don't retry into a rate limit.** No SDK retries a `429`. The browser, Node (and so Next.js and NestJS) and .NET SDKs also honour `Retry-After` and drop new events to that endpoint until it passes. Laravel and React Native treat a `429` as a failed send and don't pause; with `storage` set, React Native keeps a fatal crash it couldn't deliver and resends it on the next launch.
+- **Rate limits.** The JavaScript SDKs pause the affected endpoint for the full `Retry-After` period. With `bufferOffline: true`, call `flush()` after a short pause. Events that would expire before retry are discarded. The memory queue holds 20 events for up to an hour or four send rounds. React Native can also save a fatal crash to device storage.
+- **Local delivery counters.** In the JavaScript SDKs, enable `deliveryStats: true` and read `getDeliveryStats()?.log?.rate_limited ?? 0`. Counters reset on init and do not consume quota.
 - **Asynchronous ingest.** The API answers `202` once an event is queued; issues appear a moment later.
 
 ## Layout

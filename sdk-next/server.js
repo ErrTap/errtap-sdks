@@ -42,4 +42,4 @@ export async function onRequestError(error, request = {}, context = {}) {
 }
 
 export { captureException, captureMessage, captureFeedback, lastEventId, logger, resolveDsn };
-export { checkIn, flush, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';
+export { checkIn, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';

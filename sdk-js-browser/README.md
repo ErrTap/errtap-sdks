@@ -2,7 +2,7 @@
 
 Browser SDK for [ErrTap](https://www.errtap.com). Captures uncaught errors and unhandled promise rejections, sends structured logs and user feedback, and reports Core Web Vitals from real visitors. No dependencies.
 
-- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source version 0.6.0)
+- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source version 0.6.1)
 - Docs: [docs.errtap.com/platforms/browser](https://docs.errtap.com/platforms/browser)
 - Using Next.js? Install [`@errtap/next`](../sdk-next) instead; it wraps this package.
 
@@ -155,7 +155,7 @@ curl -X POST https://<host>/ingest/sourcemaps \
 - `filename` is the basename of the minified `.js` file, not the `.map`.
 - Up to 50 files and 10 MB per request.
 - Uploads use an **upload token** (Project settings → Upload tokens), not the DSN. Keep it in CI secrets and never ship it to the browser.
-- Source map and release uploads need a plan with release health.
+- Source maps are available on every plan. Marking a deployment requires release health.
 
 To mark a deploy, `POST /ingest/release` with `{"version":"1.4.3","environment":"production"}` and the same upload token.
 
@@ -164,7 +164,7 @@ To mark a deploy, `POST /ingest/release` with `{"version":"1.4.3","environment":
 - Requests use `fetch` with `keepalive`, so reports sent during page unload still leave the browser.
 - Each request carries an `Idempotency-Key`; retries are stored once.
 - Network errors, timeouts and `5xx` are retried twice. Other `4xx` responses are not retried.
-- On `429`, the SDK pauses that endpoint for the `Retry-After` period and drops new events meanwhile.
+- On `429`, the SDK pauses that endpoint for the `Retry-After` period and drops new events during the pause unless buffering is enabled.
 - Identical errors within 60 seconds are sent once, and each page sends at most 60 errors and 60 logs per minute, so a render loop can't burn your quota.
 - Error messages longer than 2,000 characters are truncated by the SDK, and oversized payloads are trimmed to fit the server's field limits instead of being rejected. See [Limits](https://docs.errtap.com/api/limits).
 
@@ -200,9 +200,9 @@ If you own the React root, you can also pass it as `onRecoverableError` to
 `hydrateRoot`. Frameworks such as Next.js manage their own roots. Global error
 listeners can only capture the component stack when the framework attaches it.
 
-## Diagnostics and tracing in 0.6.0
+## Diagnostics and tracing
 
-These options require SDK 0.6.0 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.6.1 or later. Check the published package version before upgrading.
 
 ### Request context and delivery
 
@@ -214,7 +214,12 @@ These options require SDK 0.6.0 or later. Check the published package version be
 | `beforeSend` | A synchronous function of `(event, kind)`. Return the edited JSON object to send it or `null` to drop it. Exceptions discard the event. |
 | `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Free text, stack traces and email addresses may still contain personal data. |
 | `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
-| `bufferOffline` | Opt into a memory buffer of 20 error/log envelopes for transient failures. Call `flush()` when connectivity returns. Re-initializing or closing the process discards the buffer. |
+| `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
+| `bufferOffline` | Keep up to 20 errors and logs in memory. The next event is dropped when full. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+
+Buffered sends keep their original keys and order within each endpoint. The SDK checks expiry on retry and drops events after one hour or four send rounds. A long quota pause beyond that lifetime drops affected events with `retry_window_exceeded` while keeping the full pause. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
+
+Feedback URLs always lose the query and fragment, including the default page URL. Entered names, email addresses and messages are preserved. Avoid putting secrets in the URL path or message.
 
 Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
 

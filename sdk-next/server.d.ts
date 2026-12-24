@@ -23,6 +23,7 @@ export declare function onRequestError(
 ): Promise<void>;
 export {
   flush,
+  getDeliveryStats,
   getTraceContext,
   instrumentFetch,
   startSpan,
@@ -35,4 +36,4 @@ export {
   resolveDsn,
 } from '@errtap/node';
 
-export type { TraceContext, Span, Diagnostic } from '@errtap/node';
+export type { TraceContext, Span, Diagnostic, DeliveryStats } from '@errtap/node';

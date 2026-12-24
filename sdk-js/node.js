@@ -1,7 +1,8 @@
+import { requestScope } from '../sdk-node/scope.js';
 import { transportFetch } from './telemetry.js';
-import { configure, captureException, captureFeedback, captureMessage, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn } from './core.js';
+import { configure, captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn } from './core.js';
 
-export { captureException, captureFeedback, captureMessage, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
+export { captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
 
 // re-init (e.g. in tests or hot-reload) would otherwise stack a duplicate pair of
 // these listeners on `process` every call; drop the prior pair first.
@@ -33,10 +34,10 @@ async function reportFatal(report) {
  */
 export function init(options = {}, adapter) {
   const exitOnFatal = options.exitOnFatal !== false;
-  const identity = adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.0' }
-    : adapter === 'nestjs' ? { sdkName: '@errtap/nestjs', sdkVersion: '0.5.0' }
-    : { sdkName: '@errtap/node', sdkVersion: '0.5.0' };
-  configure(options, () => ({ context: { node: process.version, platform: process.platform } }), {}, {}, identity);
+  const identity = adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.1' }
+    : adapter === 'nestjs' ? { sdkName: '@errtap/nestjs', sdkVersion: '0.5.1' }
+    : { sdkName: '@errtap/node', sdkVersion: '0.5.1' };
+  configure(options, () => ({ context: { node: process.version, platform: process.platform } }), {}, {}, identity, requestScope);
 
   // Edge / workers expose a partial `process` without EventEmitter APIs.
   const canHookProcess =

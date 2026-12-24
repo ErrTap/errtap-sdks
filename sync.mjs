@@ -27,7 +27,8 @@ const TARGETS = [
 
 function generate(glueFile) {
   if (glueFile === 'telemetry.js') return '// GENERATED from sdk-js/telemetry.js by sdk/sync.mjs\n' + telemetry;
-  const helpers = telemetry.replace('export function createTelemetry', 'function createTelemetry')
+  const helpers = telemetry.replace('export function createDelivery', 'function createDelivery')
+    .replace('export function createTelemetry', 'function createTelemetry')
     .replace('export function transportFetch', 'function transportFetch')
     .replace('export function wrapFetch', 'function wrapFetch');
   const core = readFileSync(join(SDK, 'sdk-js/core.js'), 'utf8')
@@ -41,6 +42,7 @@ function generate(glueFile) {
     .replace('export function sendVitals(', 'function sendVitals(');
   const glue = readFileSync(join(SDK, 'sdk-js', glueFile), 'utf8')
     .replace(/^import .* from '.\/telemetry\.js';\n/m, '')
+    .replace("'../sdk-node/scope.js'", "'./scope.js'")
     // core is concatenated above — drop the import and the re-export of core's own exports
     .replace(/^import .* from '\.\/core\.js';\n/m, '')
     .replace(/^export \{[^}]*\};\n/m, '');

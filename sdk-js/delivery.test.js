@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { afterEach, beforeEach, test } from 'node:test';
+import * as browser from '@errtap/browser';
+import * as node from '@errtap/node';
+import * as next from '@errtap/next/client';
+import * as server from '@errtap/next/server';
+import * as nest from '@errtap/nestjs';
+import { requestContext, withRequest } from '@errtap/node/request.js';
+
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'react-native') {
+      return { url: 'data:text/javascript,export const Platform = { OS: "ios", Version: "18" };', shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+});
+const native = await import('@errtap/react-native');
+const cfg = { dsn: 'https://et_test@example.test/1', exitOnFatal: false };
+const originalFetch = globalThis.fetch;
+const calls = [];
+const accepted = { ok: true, status: 202 };
+const rateLimit = seconds => ({ ok: false, status: 429, headers: new Headers({ 'Retry-After': seconds }) });
+function setOffline(t) {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+  t.after(() => Object.defineProperty(globalThis, 'navigator', saved));
+}
+const tick = () => new Promise(resolve => setImmediate(resolve));
+let answer;
+beforeEach(() => {
+  calls.length = 0;
+  answer = () => accepted;
+  globalThis.fetch = async (url, req) => {
+    const call = { url, id: req.headers['Idempotency-Key'], ...JSON.parse(req.body) };
+    calls.push(call);
+    return answer(call);
+  };
+});
+afterEach(() => { globalThis.fetch = originalFetch; });
+
+for (const [name, sdk] of [['node', node], ['next/server', server], ['nestjs', nest]]) {
+  for (const getContext of [undefined, requestContext]) {
+    test(name + ' links feedback only inside the capturing request, getContext=' + !!getContext, async () => {
+      sdk.init({ ...cfg, getContext, beforeSend: e => e.message === 'filtered' ? null : e });
+      answer = call => call.message === 'rejected' ? { ok: false, status: 400 } : accepted;
+      await Promise.all(['one', 'two'].map(label => withRequest({ requestId: label }, async () => {
+        await sdk.captureMessage(label);
+        await tick();
+        const id = calls.find(c => c.message === label).id;
+        assert.equal(sdk.lastEventId(), id);
+        await sdk.captureFeedback({ message: label + '-note' });
+        assert.equal(calls.find(c => c.message === label + '-note').eventId, id);
+        await sdk.captureMessage('filtered');
+        assert.equal(sdk.lastEventId(), undefined);
+        await sdk.captureMessage('ok');
+        await sdk.captureException(Error('rejected'));
+        assert.equal(sdk.lastEventId(), undefined);
+        await sdk.captureFeedback({ message: label + '-after' });
+        assert.equal(calls.find(c => c.message === label + '-after').eventId, undefined);
+      })));
+      await sdk.captureMessage('unscoped');
+      await sdk.captureFeedback({ message: 'unlinked' });
+      assert.equal(calls.at(-1).eventId, undefined);
+      await sdk.captureFeedback({ message: 'explicit', eventId: 'chosen' });
+      assert.equal(calls.at(-1).eventId, 'chosen');
+    });
+  }
+}
+
+test('feedback strips query and fragment from page and explicit URLs and preserves contact fields', async () => {
+  globalThis.location = { href: 'https://example.test/login?code=private#private' };
+  try {
+    for (const sdk of [browser, next, node, server, nest]) {
+      for (const scrubSensitive of [false, true]) {
+        sdk.init({ ...cfg, scrubSensitive });
+        await sdk.captureFeedback({ message: 'form' });
+        assert.equal(calls.at(-1).url, 'https://example.test/login');
+        await sdk.captureFeedback({ message: 'form', url: '/invite#private?private', email: 'contact@example.test' });
+        assert.equal(calls.at(-1).url, '/invite');
+        assert.equal(calls.at(-1).email, 'contact@example.test');
+      }
+    }
+  } finally { delete globalThis.location; }
+});
+
+for (const [name, sdk] of [['browser', browser], ['node', node], ['next', next], ['next/server', server], ['nestjs', nest], ['react-native', native]]) {
+  test(name + ' keeps offline order and keys across concurrent flushes, honors pauses per endpoint', async t => {
+    let now = 10000;
+    t.mock.method(Date, 'now', () => now);
+    setOffline(t);
+    sdk.init({ ...cfg, bufferOffline: true, deliveryStats: true });
+    for (const message of ['one', 'two', 'three']) await sdk.captureMessage(message);
+    await sdk.logger.info('log');
+    await tick();
+    assert.equal(calls.length, 0);
+    navigator.onLine = true;
+    answer = call => call.message === 'one' ? rateLimit('2') : accepted;
+    await Promise.all([sdk.flush(), sdk.flush()]);
+    assert.deepEqual(calls.map(c => c.message), ['one', 'log']);
+    answer = () => accepted;
+    now += 1999;
+    await sdk.flush();
+    assert.equal(calls.length, 2);
+    now += 1;
+    await sdk.flush();
+    assert.deepEqual(calls.map(c => c.message), ['one', 'log', 'one', 'two', 'three']);
+    assert.equal(calls[0].id, calls[2].id);
+    const stats = sdk.getDeliveryStats();
+    assert.equal(stats.error.accepted, 3);
+    assert.equal(stats.error.rate_limited, 1);
+    assert.equal(stats.log.accepted, 1);
+    stats.error.accepted = 100;
+    assert.equal(sdk.getDeliveryStats().error.accepted, 3);
+    sdk.init(cfg);
+    assert.equal(sdk.getDeliveryStats(), undefined);
+  });
+}
+
+for (const [name, sdk] of [['browser', browser], ['react-native', native]]) {
+  test(name + ' bounds offline queue size, age, retry rounds and long rate windows', async t => {
+    let now = 10000;
+    t.mock.method(Date, 'now', () => now);
+    setOffline(t);
+    sdk.init({ ...cfg, bufferOffline: true, deliveryStats: true });
+    for (let n = 0; n < 21; n++) await sdk.captureMessage('m' + n);
+    await tick();
+    assert.equal(sdk.getDeliveryStats().error.buffer_full, 1);
+    navigator.onLine = true;
+    answer = () => rateLimit('1');
+    for (let i = 0; i < 4; i++) { await sdk.flush(); now += 1000; }
+    assert.equal(sdk.getDeliveryStats().error.attempt_limit, 1);
+    assert.deepEqual(calls.map(c => c.message), Array(4).fill('m0'));
+    now += 3600_000;
+    await sdk.flush();
+    assert.equal(sdk.getDeliveryStats().error.expired, 19);
+    answer = () => rateLimit('86400');
+    await sdk.captureMessage('quota');
+    await tick();
+    now += 3600_001;
+    await sdk.captureMessage('still-paused');
+    await tick();
+    await sdk.flush();
+    assert.equal(calls.length, 5);
+    assert.equal(sdk.getDeliveryStats().error.retry_window_exceeded, 2);
+  });
+  test(name + ' abandons the old queue on re-initialization during a flush', async t => {
+    setOffline(t);
+    sdk.init({ ...cfg, bufferOffline: true });
+    await sdk.captureMessage('old');
+    await sdk.captureMessage('also old');
+    await tick();
+    navigator.onLine = true;
+    const gate = Promise.withResolvers();
+    answer = () => gate.promise;
+    const pending = sdk.flush();
+    await tick();
+    sdk.init({ ...cfg, dsn: 'https://et_other@other.test/2', bufferOffline: true });
+    gate.resolve(rateLimit('3600'));
+    await pending;
+    answer = () => accepted;
+    await sdk.captureMessage('new');
+    await tick();
+    await sdk.flush();
+    assert.deepEqual(calls.map(c => c.message), ['old', 'new']);
+  });
+}
+
+test('late server completions cannot revive a superseded request reference', async () => {
+  node.init({ ...cfg, beforeSend: event => event.message === 'filtered' ? null : event });
+  const gate = Promise.withResolvers();
+  answer = () => gate.promise;
+  await withRequest({}, async () => {
+    const pending = node.captureMessage('pending');
+    assert.equal(node.lastEventId(), undefined);
+    await node.captureMessage('filtered');
+    gate.resolve(accepted);
+    await pending;
+    assert.equal(node.lastEventId(), undefined);
+    answer = () => accepted;
+    await node.captureMessage('latest');
+    assert.equal(node.lastEventId(), calls.at(-1).id);
+    node.init(cfg);
+    assert.equal(node.lastEventId(), undefined);
+  });
+});
+
+test('a busy transport leaves the waiting event available for another flush', async () => {
+  node.init({ ...cfg, bufferOffline: true, deliveryStats: true });
+  const gate = Promise.withResolvers();
+  answer = () => gate.promise;
+  const pending = Array.from({length: 100}, (_, index) => node.captureMessage(String(index)));
+  await node.captureMessage('waiting');
+  await node.flush();
+  assert.equal(calls.length, 100);
+  assert.equal(node.getDeliveryStats().error.buffered, 1);
+  gate.resolve(accepted);
+  await Promise.all(pending);
+  await node.flush();
+  assert.equal(calls.length, 101);
+  assert.equal(calls.at(-1).message, 'waiting');
+});
+
+test('HTTP-date pause retains the first request and an unrelated log remains deliverable', async t => {
+  let now = Date.UTC(2026, 0, 1);
+  t.mock.method(Date, 'now', () => now);
+  browser.init({ ...cfg, bufferOffline: true });
+  answer = () => rateLimit(new Date(now + 2000).toUTCString());
+  await browser.captureMessage('first');
+  answer = () => accepted;
+  await browser.captureMessage('second');
+  await browser.logger.info('log');
+  assert.deepEqual(calls.map(c => c.message), ['first', 'log']);
+  now += 2000;
+  await browser.flush();
+  assert.deepEqual(calls.map(c => c.message), ['first', 'log', 'first', 'second']);
+  assert.equal(calls[0].id, calls[2].id);
+});

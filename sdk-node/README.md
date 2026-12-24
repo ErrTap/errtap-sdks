@@ -2,7 +2,7 @@
 
 Node.js SDK for [ErrTap](https://www.errtap.com). Captures uncaught exceptions and unhandled promise rejections, and sends handled errors, structured logs and user feedback. No dependencies.
 
-- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source version 0.5.0)
+- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source version 0.5.1)
 - Docs: [docs.errtap.com/platforms/nodejs](https://docs.errtap.com/platforms/nodejs)
 - Framework wrappers built on this package: [`@errtap/nestjs`](../sdk-nestjs), [`@errtap/next`](../sdk-next) (server side)
 
@@ -110,16 +110,20 @@ Levels: `debug`, `info`, `warn` (alias `warning`), `error`. Logs appear on the p
 ## User feedback
 
 ```js
-import { captureFeedback } from '@errtap/node';
+import { captureException, captureFeedback } from '@errtap/node';
+import { withRequest } from '@errtap/node/request.js';
 
-await captureFeedback({
-  message: 'Export never finished',
-  email: 'user@example.com',
-  eventId, // from lastEventId(), or omit to link the last error this process sent
+await withRequest({ requestId }, async () => {
+  try {
+    await exportReport();
+  } catch (error) {
+    await captureException(error);
+    await captureFeedback({ message: 'Export never finished', email: 'user@example.com' });
+  }
 });
 ```
 
-`lastEventId()` returns the id of the most recent error sent. Feedback does not count toward your event quota.
+`lastEventId()` returns the latest accepted capture ID in the current request scope. Pass an explicit `eventId` for a later request. Feedback does not count toward your event quota.
 
 ## Releases and source maps
 
@@ -148,7 +152,7 @@ The token in the URL authenticates the ping; no DSN header is needed.
 
 - Each request carries an `Idempotency-Key`; retries are stored once.
 - Requests time out after 10 seconds. Network errors, timeouts and `5xx` are retried twice; other `4xx` are not.
-- On `429`, the SDK pauses that endpoint for the `Retry-After` period and drops new events meanwhile.
+- On `429`, the SDK pauses that endpoint for the `Retry-After` period and drops new events during the pause unless buffering is enabled.
 - The `429` pause and the cap of 100 unfinished requests apply per endpoint, so a paused or backed-up log endpoint doesn't stop error delivery. There is no client-side per-minute budget; the server's per-project limits apply.
 - Error messages longer than 2,000 characters are truncated by the SDK, and oversized payloads are trimmed to fit the server's field limits instead of being rejected. See [Limits](https://docs.errtap.com/api/limits).
 
@@ -174,9 +178,9 @@ The token in the URL authenticates the ping; no DSN header is needed.
 
 MIT
 
-## Diagnostics and tracing in 0.5.0
+## Diagnostics and tracing
 
-These options require SDK 0.5.0 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.5.1 or later. Check the published package version before upgrading.
 
 ### Request context and delivery
 
@@ -188,7 +192,14 @@ These options require SDK 0.5.0 or later. Check the published package version be
 | `beforeSend` | A synchronous function of `(event, kind)`. Return the edited JSON object to send it or `null` to drop it. Exceptions discard the event. |
 | `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Free text, stack traces and email addresses may still contain personal data. |
 | `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
-| `bufferOffline` | Opt into a memory buffer of 20 error/log envelopes for transient failures. Call `flush()` when connectivity returns. Re-initializing or closing the process discards the buffer. |
+| `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
+| `bufferOffline` | Keep up to 20 errors and logs in memory. The next event is dropped when full. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+
+Buffered sends keep their original keys and order within each endpoint. The SDK checks expiry on retry and drops events after one hour or four send rounds. A long quota pause beyond that lifetime drops affected events with `retry_window_exceeded` while keeping the full pause. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
+
+Feedback URLs always lose the query and fragment, including the default page URL. Entered names, email addresses and messages are preserved. Avoid putting secrets in the URL path or message.
+
+On the server, await the error capture before sending feedback inside the same `withRequest` or `requestMiddleware` scope. This works without `getContext`. An unscoped, pending, filtered or rejected capture leaves feedback unlinked unless you pass an explicit `eventId`. Import the scope helpers from `@errtap/node/request.js` in Node runtimes only.
 
 Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
 

@@ -2,7 +2,7 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source version 0.5.0)
+- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source version 0.5.1)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
@@ -118,8 +118,8 @@ Not applicable on devices. Use the backend SDKs or `POST /ingest/heartbeat/<toke
 ## Delivery behaviour
 
 - Each request carries an `Idempotency-Key` and times out after 10 seconds.
-- Non-fatal events are sent once, with no retry queue. Fatal events are persisted first when `storage` is set.
-- A `429` doesn't pause later sends; the SDK has no client-side rate limit. A stored fatal report that got a `429` stays stored and is re-sent on the next launch.
+- Non-fatal events are sent once by default. Enable `bufferOffline` for retries. Fatal events are persisted first when `storage` is set.
+- A `429` pauses the affected endpoint. Saved fatal reports retain their retry time across launches.
 - Error messages longer than 2,000 characters are truncated by the SDK, and oversized payloads are trimmed to fit the server's field limits instead of being rejected. See [Limits](https://docs.errtap.com/api/limits).
 
 ## Troubleshooting
@@ -142,9 +142,9 @@ Not applicable on devices. Use the backend SDKs or `POST /ingest/heartbeat/<toke
 
 MIT
 
-## Diagnostics and tracing in 0.5.0
+## Diagnostics and tracing
 
-These options require SDK 0.5.0 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.5.1 or later. Check the published package version before upgrading.
 
 ### Request context and delivery
 
@@ -156,7 +156,12 @@ These options require SDK 0.5.0 or later. Check the published package version be
 | `beforeSend` | A synchronous function of `(event, kind)`. Return the edited JSON object to send it or `null` to drop it. Exceptions discard the event. |
 | `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Free text, stack traces and email addresses may still contain personal data. |
 | `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
-| `bufferOffline` | Opt into a memory buffer of 20 error/log envelopes for transient failures. Call `flush()` when connectivity returns. Re-initializing or closing the process discards the buffer. |
+| `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
+| `bufferOffline` | Keep up to 20 errors and logs in memory. The next event is dropped when full. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+
+Buffered sends keep their original keys and order within each endpoint. The SDK checks expiry on retry and drops events after one hour or four send rounds. A long quota pause beyond that lifetime drops affected events with `retry_window_exceeded` while keeping the full pause. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
+
+With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four attempts or seven days when next checked.
 
 Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
 

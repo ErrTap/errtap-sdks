@@ -1,110 +1,94 @@
 # ErrTap SDK release runbook
 
-Use the tested commit on `ErrTap/observer-app` main. A push there runs app CI and syncs public SDK mirrors. The package releases below are separate, manual steps. Run all shell blocks from the monorepo root. Stop on any failed check. Keep the terminal in the same checkout throughout.
+This release contains **five npm patches**. Laravel v0.4.0 and ErrTap for .NET 0.3.0 are already published. Skip Packagist, NuGet and all Git tags for this release. Pushing the application to main runs the app deployment and source mirror workflows. The npm release is manual.
 
-## Release inventory
+| Package | Published baseline | Prepared | Changes |
+|---|---|---|---|
+| @errtap/browser | 0.6.0 | 0.6.1 | Feedback URL privacy, offline queue and local delivery counters |
+| @errtap/node | 0.5.0 | 0.5.1 | Request-scoped feedback, URL privacy, queue and counters |
+| @errtap/nestjs | 0.5.0 | 0.5.1 | Requires Node SDK ^0.5.1 and exports counters |
+| @errtap/next | 0.6.0 | 0.6.1 | Requires browser ^0.6.1 and Node SDK ^0.5.1 on their respective runtimes |
+| @errtap/react-native | 0.5.0 | 0.5.1 | Retry windows, persistent fatal reporting and local delivery counters |
 
-| Registry | Package | Previous | Prepared | Why upgrade |
-|---|---|---|---|---|
-| Packagist | errtap/laravel | v0.3.0 | v0.4.0 | Environment-aware queue control, payload limits, HTTP and query timings |
-| npm | @errtap/browser | 0.5.0 | 0.6.0 | React component stacks, sessions and breadcrumbs |
-| npm | @errtap/node | 0.4.1 | 0.5.0 | Request isolation, server timings and cron check-ins |
-| npm | @errtap/nestjs | 0.4.1 | 0.5.0 | Request IDs in the exception filter and Node 0.5 integration |
-| npm | @errtap/next | 0.5.2 | 0.6.0 | Client and server integrations, React diagnostics and request tracing |
-| npm | @errtap/react-native | 0.4.1 | 0.5.0 | Sessions, buffering and improved fatal reporting |
-| NuGet | ErrTap | 0.2.1 | 0.3.0 | Request timing, Activity correlation and metadata limits |
+## 1. Verify and pack
 
-Versions are already set. Do not bump them again during this release. All SDKs send their name and version on errors and logs. Opt-in session and span records count as logs. See [the SDK feature table](README.md). Roll out the API first, including environment-scoped queue commands and cron run statuses.
-
-## 1. Preflight
-
-Check that the **CI / Deploy backend** and **Sync SDK mirrors** workflows succeeded for the intended commit. Use Node 24.9+, PHP 8.1+ with curl and mbstring, Composer and the .NET 8 SDK. Use a full Git checkout for the Laravel subtree split. Start with a clean checkout. The commands below only build, validate and inspect packages.
+Wait for **CI / Deploy backend** and **Sync SDK mirrors** on the intended main commit. Use Node 24.9+ and a clean checkout of `ErrTap/observer-app`. Start at the monorepo root and keep the same Bash or zsh terminal open. Sign in to the npm account that owns the ErrTap scope and have two-factor verification ready. Stop on any failure.
 
 ```bash
-git fetch origin main --tags
-git status --short
-test -z "$(git status --porcelain)"
-release_sha=$(git rev-parse HEAD)
-test "$release_sha" = "$(git rev-parse origin/main)"
-npm ci
-npm run test:sdk
-npm ls @errtap/browser @errtap/node @errtap/nestjs @errtap/next @errtap/react-native
-composer validate --strict sdk/sdk-laravel-php/composer.json
-php sdk/sdk-laravel-php/tests/check.php
-dotnet run --project sdk/sdk-dotnet-tests/ErrTap.TransportTests.csproj
-dotnet pack sdk/sdk-dotnet/ErrTap.csproj -c Release -o "$(mktemp -d)"
-npm whoami
-for name in browser node nestjs next react-native; do
-  npm view "@errtap/$name" version
-  npm publish -w "@errtap/$name" --access public --dry-run
-done
-curl -fsS https://repo.packagist.org/p2/errtap/laravel.json | node -pe 'JSON.parse(require("fs").readFileSync(0)).packages["errtap/laravel"][0].version'
-curl -fsS https://api.nuget.org/v3-flatcontainer/errtap/index.json
+packed=$(mktemp -d)
+(
+  set -eu
+  test -d "$packed"
+  git fetch origin main
+  test -z "$(git status --porcelain)"
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+  npm ci
+  npm run test:sdk
+  npm ls @errtap/browser @errtap/node @errtap/nestjs @errtap/next @errtap/react-native
+  npm whoami --registry=https://registry.npmjs.org/
+  for name in browser node nestjs next react-native; do
+    npm view "@errtap/${name}" version --registry=https://registry.npmjs.org/
+    npm pack -w "@errtap/${name}" --pack-destination "$packed" --json > "$packed/${name}.json"
+    file=$(node -p "require(process.argv[1])[0].filename" "$packed/${name}.json")
+    npm publish "$packed/$file" --access public --dry-run --registry=https://registry.npmjs.org/
+  done
+)
 ```
 
-If a prepared version is already live, compare its contents and skip that package if they match. Otherwise prepare a fresh version in a reviewed commit. Never overwrite an existing version or move a published tag. Sign into npm with the account that owns the ErrTap scope and have two-factor verification ready.
+Inspect each dry-run file list. Node must include `request.js`, `scope.js` and the request types. React Native needs `telemetry.js`. Install all five local tarballs together in a disposable consumer and test the intended imports before continuing.
 
-## 2. Laravel first
+## 2. Publish the checked tarballs
 
-Use the mirror workflow for updates to each mirror’s main branch. Check that the split commit matches the public Laravel mirror, then push **only the version tag**. This triggers Packagist. The Composer manifest deliberately has no version field.
+The following block **publishes to npm**. It verifies the base packages before proceeding to the wrappers. On a partial release, rerun this block with the same tarballs. A matching live version is skipped. Any other unexpected version or integrity mismatch stops the release. Never overwrite a release or move a published tag.
 
 ```bash
-laravel_repo=https://github.com/ErrTap/errtap-laravel.git
-laravel_sha=$(git subtree split --prefix=sdk/sdk-laravel-php "$release_sha")
-mirror_sha=$(git ls-remote "$laravel_repo" refs/heads/main | cut -f1)
-test -n "$laravel_sha" && test "$laravel_sha" = "$mirror_sha" && \
-  git push "$laravel_repo" "$laravel_sha:refs/tags/v0.4.0"
-composer show --all errtap/laravel 0.4.0
+(
+  set -eu
+  test -d "$packed"
+  registry=https://registry.npmjs.org/
+  publish_errtap_patch() {
+    pkg="@errtap/${1}"
+    archive="$packed/errtap-${1}-${3}.tgz"
+    expected=$(node -p "require(process.argv[1])[0].integrity" "$packed/${1}.json")
+    actual=$(node -p "'sha512-' + require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64')" "$archive")
+    test "$actual" = "$expected"
+    live=$(npm view "$pkg" version --registry="$registry")
+    if test "$live" = "$2"; then
+      npm publish "$archive" --access public --registry="$registry"
+    elif test "$live" != "$3"; then
+      echo "Unexpected version of $pkg ($live). Stop and review." >&2
+      exit 1
+    fi
+    remote=$(npm view "${pkg}@${3}" dist.integrity --registry="$registry")
+    test "$remote" = "$expected"
+    npm view "${pkg}@${3}" version dependencies --registry="$registry"
+  }
+  publish_errtap_patch browser 0.6.0 0.6.1
+  publish_errtap_patch node 0.5.0 0.5.1
+  publish_errtap_patch nestjs 0.5.0 0.5.1
+  publish_errtap_patch next 0.6.0 0.6.1
+  publish_errtap_patch react-native 0.5.0 0.5.1
+)
 ```
 
-If the mirror is behind, rerun **Sync SDK mirrors** on the matching main commit. If the correct tag exists but Composer cannot find it, check the Packagist webhook. Upgrade one staging Laravel app first. Refresh config, restart long-running workers, confirm each worker has the correct `ERRTAP_ENV` and verify command polling in that environment. A legacy worker might still send queue telemetry while failing to claim commands.
+If a registry lookup fails immediately after publishing, wait for indexing and recheck the exact version and integrity. Resolve any discrepancy before proceeding. If an artifact differs, prepare a fresh version in a reviewed commit.
 
-## 3. npm packages
+## 3. Verify staging and roll back if needed
 
-Publish the two base packages, then confirm the registry serves each version. The wrappers depend on them.
+Install the exact versions above in a disposable or staging consumer. Save its previous lockfile. Keep synthetic events out of production.
 
-```bash
-npm publish -w @errtap/browser --access public
-npm publish -w @errtap/node --access public
-npm view @errtap/browser@0.6.0 version
-npm view @errtap/node@0.5.0 version
-```
+1. Check SDK identity, release and environment on an error and log in the intended project. Confirm both records in the dashboard after worker processing.
+2. Run two simultaneous server requests through `withRequest` or `requestMiddleware`. Await each capture, then verify feedback attaches only within that request. Outside a scope, supply an explicit event ID if linking is required. Verify feedback URLs exclude query and fragment data.
+3. Enable `bufferOffline` and `deliveryStats` on a test client. Simulate a short 429 with a local transport stub. Call `flush()` after the delay, check the original keys and inspect `getDeliveryStats()`. Counters are local and do not use quota. Check React Native storage on a second launch.
+4. If a regression appears, pause further publication and pin the previous versions and lockfile. Roll back the wrappers and base SDKs together, rebuild and redeploy consumers. Release corrections under fresh versions.
 
-Only after both checks succeed, publish the remaining packages.
+## Future releases
 
-```bash
-npm publish -w @errtap/nestjs --access public
-npm publish -w @errtap/next --access public
-npm publish -w @errtap/react-native --access public
-for name in browser node nestjs next react-native; do
-  npm view "@errtap/$name@latest" version dependencies
-done
-```
+For future npm changes, check live versions first. Update identity constants, manifests, wrapper ranges, application dependencies and SDK docs together. Run `node sdk/sync.mjs`, `npm install --package-lock-only --ignore-scripts`, tests and dry-runs. Update the runbook inventory and version checks together. Only published versions belong in the API registry fallback.
 
-Confirm Next resolves browser ^0.6.0 and Node ^0.5.0. NestJS requires Node SDK ^0.5.0. Confirm the Node package includes `request.js` and React Native includes `telemetry.js`.
+For a **future Laravel release**, validate the Composer manifest and run `php sdk/sdk-laravel-php/tests/check.php`. Keep the Composer version unset. Compare the tested `git subtree split --prefix=sdk/sdk-laravel-php HEAD` commit with the public Laravel mirror main branch before tagging. After confirming a new unpublished version, use the Bash and zsh safe refspec `"${laravel_sha}:refs/tags/${laravel_tag}"` to push only the new tag to the standalone repository. Verify Packagist indexing before upgrading workers.
 
-## 4. NuGet
-
-Check the trusted publishing policy for owner `ErrTap`, repository `observer-app`, workflow `publish-nuget.yml` and environment `nuget`. The repo secret `NUGET_USER` must match the NuGet profile. This push triggers **Publish .NET SDK to NuGet** through GitHub OIDC. Approve the environment if configured.
-
-```bash
-test -n "$release_sha" && git tag dotnet-v0.3.0 "$release_sha" && git push origin refs/tags/dotnet-v0.3.0
-curl -fsS https://api.nuget.org/v3-flatcontainer/errtap/index.json
-```
-
-Wait for the successful workflow and NuGet indexing. If the job failed before publishing, fix the configuration and rerun the tagged job.
-
-## 5. Consumer verification and rollback
-
-Install each exact prepared version in a disposable or staging consumer. Pre-1.0 caret ranges may require an explicit upgrade. Keep a copy of the previous lockfile.
-
-1. Send a staging error and log. Confirm they appear in the intended project and environment, including SDK identity, matching release, and request or trace ID. An ingest acceptance alone is insufficient.
-2. Check a mapped React exception with the matching release and upload token. Keep upload tokens and heartbeat URLs server-side.
-3. Opt into sessions on one staging client. Confirm a session log and a fatal event share an ID. For server timings, verify a named HTTP span and database span. Monitor log rate limits before expanding.
-4. On an isolated staging cron monitor, send a start and completion with the same run ID. Check status and duration. Verify the Laravel control environment independently.
-5. If a regression occurs, pause subsequent packages and pin the previous working package and lockfile in affected consumers. Roll back related wrappers and their base SDKs together. Keep legacy Laravel queue control disabled until a compatible agent is available. Restart workers and redeploy consumers. Ship corrected versions through a new commit and new tags.
-
-For future versions, update package manifests, matching identity constants, wrapper ranges, application dependencies, and SDK docs together. Run `node sdk/sync.mjs`, `npm install --package-lock-only --ignore-scripts`, tests and dry-runs before committing.
+For a **future .NET release**, increment the version in `ErrTap.csproj`, run `dotnet run --project sdk/sdk-dotnet-tests/ErrTap.TransportTests.csproj` and inspect `dotnet pack sdk/sdk-dotnet/ErrTap.csproj -c Release`. A new `dotnet-v<version>` tag on the tested monorepo commit triggers `publish-nuget.yml` with trusted publishing. Verify NuGet indexing before upgrading consumers.
 
 ## Maintaining source sync
 

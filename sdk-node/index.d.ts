@@ -7,10 +7,16 @@ export interface Span {
 export interface Diagnostic {
   kind: 'error' | 'log' | 'feedback' | 'vitals';
   outcome: 'accepted' | 'buffered' | 'buffer_full' | 'busy' | 'filtered' | 'hook_failed'
+    | 'attempt_limit' | 'expired' | 'retry_window_exceeded'
     | 'paused' | 'rate_limited' | 'rejected' | 'suppressed' | 'unavailable';
   status?: number;
 }
+export type DeliveryStats = Partial<Record<Diagnostic['kind'], Partial<Record<Diagnostic['outcome'], number>>>>;
+/** Detached local counts since init(), or undefined if deliveryStats is disabled. */
+export function getDeliveryStats(): DeliveryStats | undefined;
 export interface ErrTapOptions {
+  /** Count delivery outcomes locally. No diagnostic records are transmitted. */
+  deliveryStats?: boolean;
   /** Read at capture time. Return request-local data on servers. */
   getContext?: () => Record<string, unknown> & { user?: Record<string, unknown> };
   beforeSend?: (event: Record<string, unknown>, kind: 'error' | 'log') => Record<string, unknown> | null;
@@ -43,14 +49,14 @@ export function resolveDsn(
 export function init(options: ErrTapOptions): void;
 export function captureException(error: Error, extra?: CaptureExtra): Promise<void>;
 export function captureMessage(message: string, extra?: CaptureExtra): Promise<void>;
-/** Id of the most recent error sent by this SDK, for linking feedback to it. */
+/** Latest capture ID after acceptance in withRequest or requestMiddleware. Undefined outside a request. */
 export function lastEventId(): string | undefined;
-/** Send what the user was doing when it broke; linked to `eventId` (default: the last error sent). */
+/** Send what the user was doing when it broke; linked to `eventId` or the current request’s lastEventId(). */
 export function captureFeedback(feedback: {
   message: string;
   name?: string;
   email?: string;
-  /** defaults to the current page in browsers */
+  /** Defaults to the current page in browsers. Query and fragment are always removed. */
   url?: string;
   eventId?: string;
 }): Promise<void>;

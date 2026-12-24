@@ -1,6 +1,6 @@
-import { configure, captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn, sendVitals } from './core.js';
+import { configure, captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn, sendVitals } from './core.js';
 
-export { captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
+export { captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
 
 /** Use as a React root callback or pass the info from componentDidCatch. */
 export function captureReactError(error, info, extra = {}) {
@@ -34,7 +34,7 @@ export function init(options, adapter) {
     { keepalive: true },
     // ponytail: a fixed per-page cap and dedupe window; make them options if a customer needs to tune them
     { dedupeMs: 60_000, maxPerMinute: 60, keepaliveMaxBytes: 60 * 1024 },
-    adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.0' } : { sdkName: '@errtap/browser', sdkVersion: '0.6.0' },
+    adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.1' } : { sdkName: '@errtap/browser', sdkVersion: '0.6.1' },
   );
   if (typeof window === 'undefined') return;
   if (!vitalsInstalled && options?.vitals !== false && Math.random() < (options?.vitalsSampleRate ?? 1)) {

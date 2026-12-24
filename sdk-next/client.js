@@ -7,6 +7,7 @@ export function init(options) {
 export {
   addBreadcrumb,
   flush,
+  getDeliveryStats,
   getTraceContext,
   instrumentFetch,
   startSpan,

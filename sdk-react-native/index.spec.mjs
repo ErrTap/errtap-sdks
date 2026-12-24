@@ -114,7 +114,7 @@ test('fields are cut to the backend DTO caps so the event is not rejected', asyn
   assert.equal(log.message.length, 8192); // LogEventDto.message
   assert.equal(error.message.length, 2000); // ErrorEventDto.message
   assert.ok(error.stacktrace.length <= 50_000);
-  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.0' }); // over the 32KB metadata cap
+  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.1' }); // over the 32KB metadata cap
   assert.equal(fallback.truncated, true);
   assert.ok(fallback.message.length <= 2000);
   assert.ok(fallback.environment.length <= 100);
@@ -136,7 +136,7 @@ test('without TextEncoder, non-ASCII context is still measured in UTF-8 bytes', 
     // well under the cap: the SDK also adds breadcrumbs to context
     sdk.captureMessage('under', { context: { notes: '中'.repeat(4_000) } });
     await tick(20);
-    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.0' }); // 36,000 bytes > 32KB
+    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.1' }); // 36,000 bytes > 32KB
     assert.equal(bodies[1].context.notes.length, 4_000); // 12,000 bytes fits
   } finally {
     globalThis.TextEncoder = encoder;
@@ -166,4 +166,47 @@ test('new app sessions carry protected identity, breadcrumbs and context, then f
   await sdk.flush();
   assert.equal(calls.length, 4);
   assert.equal(calls[3].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key']);
+});
+
+test('stored fatal retains the retry window and key across launches, then flushes once', async t => {
+  let now = 30_000;
+  t.mock.method(Date, 'now', () => now);
+  const storage = memoryStorage();
+  const sent = [];
+  globalThis.fetch = async (_url, req) => {
+    sent.push(req.headers['Idempotency-Key']);
+    return sent.length === 1
+      ? { ok: false, status: 429, headers: new Headers({ 'Retry-After': '30' }) }
+      : { ok: true, status: 202 };
+  };
+  init({ storage });
+  installed(Error('slow down'), true);
+  await tick(10);
+  init({ storage });
+  await tick(10);
+  assert.equal(sent.length, 1);
+  assert.ok(storage.map.has('errtap:pending-fatal'));
+  now += 30_000;
+  await Promise.all([sdk.flush(), sdk.flush()]);
+  assert.deepEqual(sent, [sent[0], sent[0]]);
+  assert.equal(storage.map.has('errtap:pending-fatal'), false);
+});
+
+test('stored fatals expire and never cross projects', async t => {
+  let now = 30_000;
+  t.mock.method(Date, 'now', () => now);
+  const storage = memoryStorage();
+  let sends = 0;
+  globalThis.fetch = async () => { sends++; throw Error('unavailable'); };
+  init({ storage });
+  installed(Error('offline'), true);
+  await tick(10);
+  init({ storage, dsn: 'et_other' });
+  await tick(10);
+  assert.equal(sends, 1);
+  now += 7 * 86400_000;
+  init({ storage });
+  await tick(10);
+  assert.equal(sends, 1);
+  assert.equal(storage.map.has('errtap:pending-fatal'), false);
 });

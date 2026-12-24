@@ -53,5 +53,5 @@ export { init, captureException, captureMessage, captureFeedback, lastEventId, l
 function init(options) {
   return nodeInit(options, 'nestjs');
 }
-export { checkIn, flush, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';
+export { checkIn, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';
 export { addBreadcrumb, requestContext, requestMiddleware, withRequest } from '@errtap/node/request.js';

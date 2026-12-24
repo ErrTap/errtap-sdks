@@ -5,6 +5,7 @@ import type { ErrTapOptions, CaptureExtra } from '@errtap/node';
 export type { ErrTapOptions, CaptureExtra };
 export {
   flush,
+  getDeliveryStats,
   getTraceContext,
   instrumentFetch,
   startSpan,
@@ -26,5 +27,5 @@ export declare class ErrTapModule {
   static forRoot(options: ErrTapOptions): DynamicModule;
 }
 
-export type { TraceContext, Span, Diagnostic } from '@errtap/node';
+export type { TraceContext, Span, Diagnostic, DeliveryStats } from '@errtap/node';
 export { addBreadcrumb, requestContext, requestMiddleware, withRequest } from '@errtap/node/request.js';

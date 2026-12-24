@@ -32,10 +32,22 @@ function hexId(length) {
 export function createTelemetry(options, identity, log, stringify) {
   const crumbs = [];
   const sessionId = options.sessions ? hexId(32) : undefined;
+  const counters = options.deliveryStats ? {} : undefined;
+  function getDeliveryStats() {
+    if (!counters) return;
+    const snapshot = {};
+    for (const [kind, values] of Object.entries(counters)) snapshot[kind] = { ...values };
+    return snapshot;
+  }
   let notifying = false;
   let preparing = false;
   const diagnose = (kind, outcome, status) => {
-    if (notifying || !options.onDiagnostic) return;
+    if (notifying) return;
+    if (counters) {
+      const counts = counters[kind] ??= {};
+      counts[outcome] = (counts[outcome] ?? 0) + 1;
+    }
+    if (!options.onDiagnostic) return;
     notifying = true;
     try {
       const result = options.onDiagnostic({ kind, outcome, status });
@@ -113,7 +125,7 @@ export function createTelemetry(options, identity, log, stringify) {
     }
     return result;
   }
-  return { sessionId, identity, diagnose, addBreadcrumb, prepare, startSpan, compact };
+  return { sessionId, identity, diagnose, getDeliveryStats, addBreadcrumb, prepare, startSpan, compact };
 }
 
 // A scoped wrapper, never a global fetch patch. Send traceparent only to explicitly
@@ -151,4 +163,136 @@ export function wrapFetch(fetchFn, start, { propagateTo = [], name } = {}) {
 export function transportFetch(url, init) {
   const fn = globalThis.fetch?.[Symbol.for('errtap.transport')] || globalThis.fetch;
   return fn.call(globalThis, url, init);
+}
+
+// Offline buffering is per initialization. Socket and keepalive budgets include
+// requests from older instances while those requests finish.
+const inFlight = new Map();
+let keepaliveBytesInFlight = 0;
+const MAX_BUFFER_AGE_MS = 60 * 60_000;
+const MAX_SEND_ROUNDS = 4;
+const MAX_BUFFER_SIZE = 20;
+
+function retryAfterMs(response) {
+  const value = response.headers?.get?.('retry-after')?.trim();
+  if (!value) return 60_000;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? Math.max(0, timestamp - Date.now()) : 60_000;
+}
+
+export function createDelivery({ enabled, active, diagnose, retries = 0, keepaliveMaxBytes = 0 }) {
+  const pausedUntil = new Map();
+  const queue = [];
+  let flushing;
+
+  function pause(url, until) {
+    // A simultaneous shorter rate window must not undo a longer pause.
+    if (until > (pausedUntil.get(url) ?? 0)) pausedUntil.set(url, until);
+  }
+
+  async function attempt({ url, init, bytes }) {
+    for (let attempt = 0; attempt <= retries && active(); attempt++) {
+      if (Date.now() < (pausedUntil.get(url) ?? 0)) return { state: 'paused' };
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller && setTimeout(() => controller.abort(), 10_000);
+      const keepalive = bytes > 0 && keepaliveBytesInFlight + bytes <= keepaliveMaxBytes;
+      if (keepalive) keepaliveBytesInFlight += bytes;
+      try {
+        const res = await transportFetch(url, {
+          ...init, ...(bytes > 0 ? { keepalive } : {}), signal: controller?.signal,
+        });
+        if (res.ok) return { state: 'accepted', status: res.status };
+        if (res.status === 429) {
+          pause(url, Date.now() + retryAfterMs(res));
+          return { state: 'rate_limited', status: 429 };
+        }
+        if (res.status !== 408 && res.status < 500) return { state: 'rejected', status: res.status };
+      } catch {
+        // Transient network failure. Keep the original body and idempotency key.
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (keepalive) keepaliveBytesInFlight -= bytes;
+      }
+      if (attempt < retries) await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+    }
+    return { state: 'unavailable' };
+  }
+
+  // Return true for a terminal result. Only actual transport rounds consume attempts.
+  async function dispatch(item) {
+    const { url, kind } = item;
+    if (Date.now() < (pausedUntil.get(url) ?? 0)) {
+      diagnose(kind, 'paused');
+      return false;
+    }
+    const pending = inFlight.get(url) ?? 0;
+    if (pending >= 100) {
+      diagnose(kind, 'busy');
+      return false;
+    }
+    item.rounds++;
+    inFlight.set(url, pending + 1);
+    try {
+      const { state, status } = await attempt(item);
+      if (state === 'accepted' && item.reference) item.reference.id = item.init.headers['Idempotency-Key'];
+      diagnose(kind, state, status);
+      return state === 'accepted' || state === 'rejected';
+    } finally {
+      const remaining = inFlight.get(url) - 1;
+      if (remaining) inFlight.set(url, remaining);
+      else inFlight.delete(url);
+    }
+  }
+
+  function expired(item) {
+    const until = item.createdAt + MAX_BUFFER_AGE_MS;
+    let reason;
+    if (Date.now() >= until) reason = 'expired';
+    else if (item.rounds >= MAX_SEND_ROUNDS) reason = 'attempt_limit';
+    // A monthly quota window can last weeks. Honor it without retaining a
+    // payload that will already have expired by the next permitted send.
+    else if (pausedUntil.get(item.url) >= until) reason = 'retry_window_exceeded';
+    if (reason) diagnose(item.kind, reason);
+    return !!reason;
+  }
+
+  async function drain() {
+    // Keep the live queue intact until each item has a terminal outcome.
+    // A paused log stream should never block error delivery, or vice versa.
+    const blocked = new Set();
+    for (const item of queue.slice()) {
+      if (!active()) return;
+      let done = expired(item);
+      if (!done && !blocked.has(item.url)) {
+        if (globalThis.navigator?.onLine !== false) done = await dispatch(item) || expired(item);
+        if (!done) blocked.add(item.url);
+      }
+      if (done) queue.splice(queue.indexOf(item), 1);
+    }
+  }
+
+  function flush() {
+    // Install the shared promise before a synchronous diagnostic can re-enter.
+    return flushing ??= Promise.resolve().then(drain).finally(() => { flushing = undefined; });
+  }
+
+  async function submit(url, init, kind, { bytes, reference, persistent = false } = {}) {
+    const item = { url, init, kind, bytes, reference, createdAt: Date.now(), rounds: 0 };
+    if (persistent || !enabled || (kind !== 'error' && kind !== 'log')) return dispatch(item);
+    const backlog = queue.some(existing => existing.url === url);
+    const online = globalThis.navigator?.onLine !== false;
+    if (!backlog && online && await dispatch(item)) return true;
+    if (!active() || expired(item)) return false;
+    if (queue.length >= MAX_BUFFER_SIZE) {
+      diagnose(kind, 'buffer_full');
+    } else {
+      queue.push(item);
+      diagnose(kind, 'buffered');
+    }
+    if (backlog && online) await flush();
+    return false;
+  }
+
+  return { submit, flush, pause, resumeAt: url => pausedUntil.get(url) ?? 0 };
 }
