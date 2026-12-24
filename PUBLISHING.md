@@ -46,7 +46,7 @@ If a prepared version is already live, compare its contents and skip that packag
 
 ## 2. Laravel first
 
-The mirror workflow is the only writer of each mirror's main branch. Check that the split commit matches the public Laravel mirror, then push **only the version tag**. This triggers Packagist. The Composer manifest deliberately has no version field.
+Use the mirror workflow for updates to each mirror’s main branch. Check that the split commit matches the public Laravel mirror, then push **only the version tag**. This triggers Packagist. The Composer manifest deliberately has no version field.
 
 ```bash
 laravel_repo=https://github.com/ErrTap/errtap-laravel.git
@@ -105,3 +105,14 @@ Install each exact prepared version in a disposable or staging consumer. Pre-1.0
 5. If a regression occurs, pause subsequent packages and pin the previous working package and lockfile in affected consumers. Roll back related wrappers and their base SDKs together. Keep legacy Laravel queue control disabled until a compatible agent is available. Restart workers and redeploy consumers. Ship corrected versions through a new commit and new tags.
 
 For future versions, update package manifests, matching identity constants, wrapper ranges, application dependencies, and SDK docs together. Run `node sdk/sync.mjs`, `npm install --package-lock-only --ignore-scripts`, tests and dry-runs before committing.
+
+## Maintaining source sync
+
+Run **Sync SDK mirrors** on main to repeat the source sync. The two jobs independently split the Git history, fast-forward only the target main branch and compare commit IDs. They never push release tags. A non-fast-forward rejection requires reviewing changes made directly to the public repository.
+
+| Destination | Repository secret in ErrTap/observer-app |
+| --- | --- |
+| ErrTap/errtap-sdks | `SDKS_MIRROR_DEPLOY_KEY` |
+| ErrTap/errtap-laravel | `LARAVEL_MIRROR_DEPLOY_KEY` |
+
+To rotate credentials, create a separate Ed25519 pair per destination. Register each public key as a write-enabled [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) on its destination. Store the corresponding private key, including line breaks, in the named Actions secret on the source repository. Verify the new workflow before retiring the replaced key. If GitHub changes its host key, confirm the replacement against [GitHub's published fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) before updating the pin.
