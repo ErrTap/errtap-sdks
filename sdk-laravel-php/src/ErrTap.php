@@ -166,9 +166,7 @@ class ErrTap
         if (!$cfg || empty($cfg['queueEndpoint'])) {
             return null;
         }
-        if ($path === '') {
-            $payload['environment'] = $cfg['environment'] ?? 'production';
-        }
+        $payload['environment'] = $cfg['environment'] ?? 'production';
         $url = $cfg['queueEndpoint'] . $path;
         $auth = $token !== null ? 'Bearer ' . $token : null;
         $body = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);

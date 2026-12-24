@@ -113,9 +113,16 @@ Data is batched and sent from the worker loop every few seconds, never once per 
 
 ### Queue control (opt-in)
 
-With control enabled, the Queues page can pause, resume and clear a queue, move a waiting job to the front (Redis driver; delayed jobs can be run next), and release a unique-job lock that nothing holds any more. Workers poll for commands every few seconds, so ErrTap never connects into your network.
+With control enabled, the Queues page can pause, resume and clear a queue, move a waiting job to the front (Redis driver; delayed jobs can be run next), and release a unique-job lock that nothing holds any more. Select the target environment in **Queues** before issuing a command. Set `ERRTAP_ENV`
+on every worker or use the Laravel `APP_ENV` default. Snapshots, jobs, unique locks,
+worker polls and acknowledgements are scoped to that exact name. Upgrade and restart
+all workers after the API upgrade. Older clients can report telemetry but cannot
+claim commands without an environment.
+
+Workers poll for commands every few seconds, so ErrTap never connects into your network.
 
 ```dotenv
+ERRTAP_ENV=production   # use a distinct value in each environment
 ERRTAP_QUEUE_CONTROL=true
 ERRTAP_QUEUE_CONTROL_TOKEN=<upload-token>   # Project settings → Upload tokens
 ```

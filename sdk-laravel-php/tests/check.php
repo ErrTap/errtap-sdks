@@ -20,8 +20,12 @@ function sent(): array
     return $events;
 }
 
-ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'tags' => ['team' => 'core'], 'slowQueryMs' => 0]);
+ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'environment' => 'staging', 'tags' => ['team' => 'core'], 'slowQueryMs' => 0]);
 ErrTap::deferSends(true);
+
+ErrTap::postQueue(['environment' => 'production', 'queues' => []]);
+[$batch] = sent();
+check($batch['environment'] === 'staging', 'queue payload must use the configured environment');
 
 ErrTap::captureMessage(str_repeat('m', 10000), ['context' => ['orderId' => 7, 'sdk' => 'mine'], 'tags' => ['route' => 'x']]);
 [$event] = sent();

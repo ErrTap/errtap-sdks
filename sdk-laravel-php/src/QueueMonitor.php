@@ -254,7 +254,8 @@ LUA;
             return;
         }
         foreach ((array) ($response['commands'] ?? []) as $command) {
-            if (!is_array($command) || !isset($command['id'])) {
+            if (!is_array($command) || !isset($command['id'])
+                || ($command['environment'] ?? null) !== ErrTap::option('environment', 'production')) {
                 continue;
             }
             try {
