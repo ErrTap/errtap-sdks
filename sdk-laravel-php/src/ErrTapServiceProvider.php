@@ -39,6 +39,7 @@ class ErrTapServiceProvider extends ServiceProvider
             'dsn' => $dsn,
             'environment' => config('errtap.environment', 'production'),
             'release' => config('errtap.release'),
+            'retryAfterMaxSeconds' => (int) config('errtap.retry_after_max_seconds', 3600),
             'traceQueries' => (bool) config('errtap.trace_queries', false),
             'scrubSensitive' => (bool) config('errtap.scrub_sensitive', false),
             'getContext' => static function () {
@@ -60,6 +61,18 @@ class ErrTapServiceProvider extends ServiceProvider
         } elseif (!str_contains($dsn, '@')) {
             // bare key without URL: keep previous default so existing .env still works
             $opts['endpoint'] = 'http://localhost:4000/ingest/error';
+        }
+        $cooldownStore = config('errtap.cooldown_cache_store');
+        if (is_string($cooldownStore) && $cooldownStore !== '') {
+            // Explicit opt-in: do not create new cache connections by default. Keep
+            // values monotonic with Laravel's supported atomic cache lock.
+            $opts['cooldownRead'] = static fn ($key) => \Illuminate\Support\Facades\Cache::store($cooldownStore)->get($key);
+            $opts['cooldownWrite'] = static function ($key, $until, $seconds) use ($cooldownStore) {
+                $cache = \Illuminate\Support\Facades\Cache::store($cooldownStore);
+                $cache->lock($key . ':lock', 5)->get(static function () use ($cache, $key, $until, $seconds) {
+                    if ((float) $cache->get($key, 0) < $until) $cache->put($key, $until, $seconds);
+                });
+            };
         }
         ErrTap::init($opts);
 

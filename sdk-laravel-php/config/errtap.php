@@ -9,6 +9,9 @@ return [
     'endpoint' => env('ERRTAP_ENDPOINT'),
     'environment' => env('ERRTAP_ENV', env('APP_ENV', 'production')),
     'release' => env('ERRTAP_RELEASE'),
+    // Optional shared cache (e.g. redis). Leave empty for process-local cooldown.
+    'cooldown_cache_store' => env('ERRTAP_COOLDOWN_CACHE_STORE'),
+    'retry_after_max_seconds' => (int) env('ERRTAP_RETRY_AFTER_MAX_SECONDS', 3600),
     'trace_http' => (bool) env('ERRTAP_TRACE_HTTP', false),
     'trace_queries' => (bool) env('ERRTAP_TRACE_QUERIES', false),
     'scrub_sensitive' => (bool) env('ERRTAP_SCRUB_SENSITIVE', false),

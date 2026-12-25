@@ -186,6 +186,67 @@ class ErrTap
 
     private static bool $trackQueries = true;
 
+    /** Bounded fallback for long-lived workers; entries are keyed by hashed destination and credential. */
+    private static array $pausedUntil = [];
+    private const PAUSE_KEYS_MAX = 32;
+
+    private static function clock(): float
+    {
+        return microtime(true);
+    }
+
+    private static function cooldownKey(string $url, string $authorization): string
+    {
+        return 'errtap:retry-after:' . hash('sha256', $authorization . "\0" . $url);
+    }
+
+    private static function retryAfterSeconds(?string $value, float $now, int $max): int
+    {
+        $value = trim($value ?? '');
+        if (preg_match('/^\d+$/D', $value)) {
+            return max(1, (int) min($max, (float) $value));
+        }
+        // Only HTTP date, never relative text or a date supplied by the app.
+        $date = preg_match('/^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/D', $value)
+            ? \DateTimeImmutable::createFromFormat('!D, d M Y H:i:s \G\M\T', $value, new \DateTimeZone('UTC')) : false;
+        if ($date && $date->format('D, d M Y H:i:s \G\M\T') === $value) {
+            return (int) max(1, min($max, ceil($date->getTimestamp() - $now)));
+        }
+        return min(60, $max);
+    }
+
+    private static function paused(string $key, float $now): bool
+    {
+        $until = self::$pausedUntil[$key] ?? 0;
+        // Optional configured Laravel cache store shares the pause across PHP-FPM
+        // requests. The SDK remains functional if the cache is unavailable.
+        try {
+            if (isset(self::$cfg['cooldownRead'])) {
+                $shared = self::untracked(fn () => (self::$cfg['cooldownRead'])($key));
+                if (is_numeric($shared)) $until = max($until, (float) $shared);
+            }
+        } catch (Throwable $ignored) {
+        }
+        return $until > $now;
+    }
+
+    private static function pause(string $key, float $now, int $seconds): void
+    {
+        $until = $now + $seconds;
+        self::$pausedUntil = array_filter(self::$pausedUntil, static fn ($v) => $v > $now);
+        if (count(self::$pausedUntil) >= self::PAUSE_KEYS_MAX && !isset(self::$pausedUntil[$key])) {
+            asort(self::$pausedUntil);
+            array_shift(self::$pausedUntil);
+        }
+        self::$pausedUntil[$key] = max(self::$pausedUntil[$key] ?? 0, $until);
+        try {
+            if (isset(self::$cfg['cooldownWrite'])) {
+                self::untracked(fn () => (self::$cfg['cooldownWrite'])($key, $until, $seconds));
+            }
+        } catch (Throwable $ignored) {
+        }
+    }
+
     /** Runs the SDK's own queries (queue snapshots, lock scans) without counting them as the app's. */
     public static function untracked(callable $fn)
     {
@@ -544,6 +605,12 @@ class ErrTap
         if (!$cfg) {
             return null;
         }
+        $authorization = $authorization ?? 'DSN ' . $cfg['dsn'];
+        $cooldownKey = self::cooldownKey($url, $authorization);
+        if (self::paused($cooldownKey, self::clock())) {
+            self::diagnostic('paused', 429);
+            return null;
+        }
         try {
             $idempotencyKey = bin2hex(random_bytes(16));
         } catch (Throwable $ignored) {
@@ -551,8 +618,9 @@ class ErrTap
         }
         for ($attempt = 0; $attempt <= self::TRANSPORT_RETRIES; $attempt++) {
             $response = null;
+            $retryAfter = null;
             try {
-                $status = self::sendOnce($url, $body, $authorization ?? 'DSN ' . $cfg['dsn'], $idempotencyKey, $response);
+                $status = self::sendOnce($url, $body, $authorization, $idempotencyKey, $response, $retryAfter);
             } catch (Throwable $ignored) {
                 $status = 0; // never crash the host app over telemetry
             }
@@ -560,9 +628,16 @@ class ErrTap
                 self::diagnostic('accepted', $status);
                 return is_string($response) ? $response : '';
             }
+            if ($status === 429) {
+                $max = max(1, min(3600, (int) ($cfg['retryAfterMaxSeconds'] ?? 3600)));
+                $now = self::clock();
+                self::pause($cooldownKey, $now, self::retryAfterSeconds($retryAfter, $now, $max));
+                self::diagnostic('rate_limited', 429);
+                return null;
+            }
             $retryable = $status === 0 || $status === 408 || $status >= 500;
             if (!$retryable) {
-                self::diagnostic($status === 429 ? 'rate_limited' : 'rejected', $status);
+                self::diagnostic('rejected', $status);
                 return null;
             }
             $backoff = 0.2 * ($attempt + 1);
@@ -576,7 +651,7 @@ class ErrTap
     }
 
     /** @return int HTTP status, or 0 on a network error */
-    private static function sendOnce(string $url, string $body, string $authorization, string $idempotencyKey, &$response = null): int
+    private static function sendOnce(string $url, string $body, string $authorization, string $idempotencyKey, &$response = null, ?string &$retryAfter = null): int
     {
         $ch = curl_init($url);
         if ($ch === false) {
@@ -590,6 +665,11 @@ class ErrTap
                 ...($authorization !== '' ? ['Authorization: ' . $authorization] : []),
                 'Idempotency-Key: ' . $idempotencyKey,
             ],
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$retryAfter): int {
+                if (str_starts_with($line, 'HTTP/')) $retryAfter = null;
+                if (stripos($line, 'Retry-After:') === 0) $retryAfter = trim(substr($line, 12));
+                return strlen($line);
+            },
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT_SECONDS,
             CURLOPT_TIMEOUT => self::REQUEST_TIMEOUT_SECONDS,
