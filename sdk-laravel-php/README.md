@@ -11,10 +11,13 @@ Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structu
 composer require errtap/laravel:0.4.1
 ```
 
+**Protect sensitive data.** In 0.4.1, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.
+
 The service provider is auto-discovered. Add your DSN to `.env`:
 
 ```dotenv
 ERRTAP_DSN=https://et_<key>@<host>/<project>
+ERRTAP_SCRUB_SENSITIVE=true
 ERRTAP_RELEASE=1.4.3   # optional, used for release health and regression detection
 ```
 

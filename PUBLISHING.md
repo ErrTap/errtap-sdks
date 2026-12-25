@@ -1,11 +1,11 @@
 # ErrTap SDK release runbook
 
-All releases in the [SDK installation table](README.md) are published. The five npm patches below shipped on December 25, 2026, followed the same day by two fixes:
+All releases in the [SDK installation table](README.md) are published. The five npm patches below shipped on December 25, 2026, followed by Laravel 0.4.1. The next React Native patch is prepared separately.
 
 - Laravel **v0.4.1** redacts secrets nested in arrays when `scrubSensitive` is on.
-- React Native **0.5.2** accepts URL DSNs on React Native before 0.80 and warns when a DSN is unusable.
+- React Native **0.5.2** is prepared in source. It accepts URL DSNs on React Native before 0.80 and warns when a DSN is unusable.
 
-ErrTap for .NET 0.3.0 remains current. No publication or release tags are pending.
+ErrTap for .NET 0.3.0 remains current. npm still lists React Native 0.5.1. Publish only the React Native patch after verifying the live registry. Refresh the catalog and guides once 0.5.2 is available.
 
 The npm commands below document that release. For a new batch, update the versions and package list first. Never repack a published version to compare integrity after a README change. Use the original release tarball.
 

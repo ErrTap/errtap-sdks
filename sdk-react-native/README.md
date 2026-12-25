@@ -2,18 +2,20 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native` v0.5.2](https://www.npmjs.com/package/@errtap/react-native/v/0.5.2)
+- Package: [`@errtap/react-native` v0.5.1](https://www.npmjs.com/package/@errtap/react-native/v/0.5.1)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
 
 ```bash
-npm install @errtap/react-native@0.5.2
+npm install @errtap/react-native@0.5.1
 # optional, for offline crash persistence
 npm i @react-native-async-storage/async-storage
 ```
 
 ## Quick start
+
+**React Native before 0.80.** In SDK 0.5.1 a full URL DSN can silently disable reporting on these runtimes. Use the bare `et_…` key and the explicit error endpoint shown below. This also works on newer versions. For `https://et_example@api.errtap.com/42`, the key is `et_example` and the endpoint is `https://api.errtap.com/ingest/error`. Use your own DSN host. The source fix on `main` supports URL DSNs on older runtimes and warns about invalid DSNs. It is absent from npm 0.5.1.
 
 Call `init` once, as early as possible in your entry file:
 
@@ -23,14 +25,15 @@ import { init } from '@errtap/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 init({
-  dsn: process.env.EXPO_PUBLIC_ERRTAP_DSN!, // https://et_<key>@<host>/<project>
+  dsn: process.env.EXPO_PUBLIC_ERRTAP_KEY!, // bare et_… key
+  endpoint: 'https://api.errtap.com/ingest/error',
   environment: __DEV__ ? 'development' : 'production',
   release: '1.0.0',
   storage: AsyncStorage,
 });
 ```
 
-With Expo, expose the DSN through an `EXPO_PUBLIC_` variable. The DSN is a write-only key, so shipping it in the app binary is expected.
+With Expo, set `EXPO_PUBLIC_ERRTAP_KEY` to the bare project key. The DSN is a write-only key, so shipping it in the app binary is expected.
 
 ## What gets captured
 
