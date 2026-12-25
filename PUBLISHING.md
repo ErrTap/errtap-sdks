@@ -1,96 +1,34 @@
 # ErrTap SDK release runbook
 
-## Laravel 0.4.2 and React Native 0.5.3
+## Prepared, not yet published
 
-Both patches were published and verified on December 25, 2026. [Laravel v0.4.2](https://packagist.org/packages/errtap/laravel#v0.4.2) matches the [tagged commit](https://github.com/ErrTap/errtap-laravel/commit/5af3c76e8e8c8a167bded1537c1d1e4c3300608b) and scrubs callback output when enabled. [React Native 0.5.3](https://www.npmjs.com/package/@errtap/react-native/v/0.5.3) matches the tested npm tarball and validates destinations. See the [install table](README.md) for all seven packages.
+| Package | Published | Prepared | Changes |
+|---|---|---|---|
+| errtap/laravel | 0.4.2 | 0.4.3 | Shared cooldown coordination, quota rechecks and diagnostics |
+| @errtap/browser | 0.6.1 | 0.6.2 | One-hour quota recheck, offline queue survives short outages, repeats keep their feedback link, no tracing loop |
+| @errtap/node | 0.5.1 | 0.5.2 | One-hour quota recheck, offline queue survives short outages, crashes bypass the queue, no tracing loop |
+| @errtap/nestjs | 0.5.1 | 0.5.2 | Requires Node SDK ^0.5.2 |
+| @errtap/next | 0.6.1 | 0.6.2 | Requires browser ^0.6.2 and Node SDK ^0.5.2 |
+| @errtap/react-native | 0.5.3 | 0.5.4 | One-hour quota recheck, offline queue survives short outages, quota replies do not use up a stored crash's attempts |
+| ErrTap (.NET) | 0.3.0 | 0.3.1 | A throwing `GetContext` no longer drops the report |
 
-To recheck these two artifacts while they are the latest releases, run the following in a clean application checkout with Node 24.9+, PHP and Composer. This check does not publish.
+## 1. Verify and publish
+
+Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
 ```bash
-git switch main
-git pull --ff-only origin main
 npm ci
 bash scripts/publish-sdk-patches.sh --check
+npm whoami --registry=https://registry.npmjs.org/ || npm login --registry=https://registry.npmjs.org/
+bash scripts/publish-sdk-patches.sh --publish
+bash scripts/publish-sdk-patches.sh --verify
 ```
 
-The script is specific to this release pair. For ongoing catalog verification, run `npm run verify:sdks`. A scheduled check also flags registry drift independently of app deployment.
+Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js and React Native in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.3.1` starts the NuGet workflow and the script waits for indexing.
 
-## Previous release record
+If approval, indexing or authentication interrupts the run, inspect the registry and GitHub Actions. Finish any requested npm approval. Rerun from the same checkout. Existing releases with matching contents are skipped. Never move a published tag. If the NuGet tag exists and the workflow failed, repair the failure and rerun the original workflow on the release tag. Inspect package contents on a mismatch and use a new reviewed version for corrections.
 
-The following commands document the earlier five-package release. Do not run them for the two patches above.
-
-| Package | Previous | Published | Changes |
-|---|---|---|---|
-| @errtap/browser | 0.6.0 | 0.6.1 | Feedback URL privacy, offline queue and local delivery counters |
-| @errtap/node | 0.5.0 | 0.5.1 | Request-scoped feedback, URL privacy, queue and counters |
-| @errtap/nestjs | 0.5.0 | 0.5.1 | Requires Node SDK ^0.5.1 and exports counters |
-| @errtap/next | 0.6.0 | 0.6.1 | Requires browser ^0.6.1 and Node SDK ^0.5.1 on their respective runtimes |
-| @errtap/react-native | 0.5.0 | 0.5.1 | Retry windows, persistent fatal reporting and local delivery counters |
-
-## 1. Verify and pack
-
-Wait for **CI / Deploy backend** and **Sync SDK mirrors** on the intended main commit. Use Node 24.9+ and a clean checkout of `ErrTap/observer-app`. Start at the monorepo root and keep the same Bash or zsh terminal open. Sign in to the npm account that owns the ErrTap scope and have two-factor verification ready. Stop on any failure.
-
-```bash
-packed=$(mktemp -d)
-(
-  set -eu
-  test -d "$packed"
-  git fetch origin main
-  test -z "$(git status --porcelain)"
-  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-  npm ci
-  npm run test:sdk
-  npm ls @errtap/browser @errtap/node @errtap/nestjs @errtap/next @errtap/react-native
-  npm whoami --registry=https://registry.npmjs.org/
-  for name in browser node nestjs next react-native; do
-    npm view "@errtap/${name}" version --registry=https://registry.npmjs.org/
-    npm pack -w "@errtap/${name}" --pack-destination "$packed" --json > "$packed/${name}.json"
-    file=$(node -p "require(process.argv[1])[0].filename" "$packed/${name}.json")
-    npm publish "$packed/$file" --access public --dry-run --registry=https://registry.npmjs.org/
-  done
-)
-```
-
-Inspect each dry-run file list. Node must include `request.js`, `scope.js` and the request types. React Native needs `telemetry.js`. Install all five local tarballs together in a disposable consumer and test the intended imports before continuing.
-
-## 2. Publish the checked tarballs
-
-The following block **publishes to npm**. It verifies the base packages before proceeding to the wrappers. On a partial release, rerun this block with the same tarballs. A matching live version is skipped. Any other unexpected version or integrity mismatch stops the release. Never overwrite a release or move a published tag.
-
-```bash
-(
-  set -eu
-  test -d "$packed"
-  registry=https://registry.npmjs.org/
-  publish_errtap_patch() {
-    pkg="@errtap/${1}"
-    archive="$packed/errtap-${1}-${3}.tgz"
-    expected=$(node -p "require(process.argv[1])[0].integrity" "$packed/${1}.json")
-    actual=$(node -p "'sha512-' + require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64')" "$archive")
-    test "$actual" = "$expected"
-    live=$(npm view "$pkg" version --registry="$registry")
-    if test "$live" = "$2"; then
-      npm publish "$archive" --access public --registry="$registry"
-    elif test "$live" != "$3"; then
-      echo "Unexpected version of $pkg ($live). Stop and review." >&2
-      exit 1
-    fi
-    remote=$(npm view "${pkg}@${3}" dist.integrity --registry="$registry")
-    test "$remote" = "$expected"
-    npm view "${pkg}@${3}" version dependencies --registry="$registry"
-  }
-  publish_errtap_patch browser 0.6.0 0.6.1
-  publish_errtap_patch node 0.5.0 0.5.1
-  publish_errtap_patch nestjs 0.5.0 0.5.1
-  publish_errtap_patch next 0.6.0 0.6.1
-  publish_errtap_patch react-native 0.5.0 0.5.1
-)
-```
-
-If npm stages an upload for approval, check `npm stage list` and complete approval before continuing. If a registry lookup fails immediately after publishing, wait for indexing and recheck the exact version and integrity. Resolve any discrepancy before proceeding. If an artifact differs, prepare a fresh version in a reviewed commit.
-
-## 3. Verify staging and roll back if needed
+## 2. Check consumers
 
 Install the exact versions above in a disposable or staging consumer. Save its previous lockfile. Keep synthetic events out of production.
 
@@ -99,7 +37,7 @@ Install the exact versions above in a disposable or staging consumer. Save its p
 3. Enable `bufferOffline` and `deliveryStats` on a test client. Simulate a short 429 with a local transport stub. Call `flush()` after the delay, check the original keys and inspect `getDeliveryStats()`. Counters are local and do not use quota. Check React Native storage on a second launch.
 4. If a regression appears, pause further publication and pin the previous versions and lockfile. Roll back the wrappers and base SDKs together, rebuild and redeploy consumers. Release corrections under fresh versions.
 
-## 4. Update the dashboard and guides after publication
+## 3. Update the dashboard and guides after publication
 
 1. Check the stable version on npm, Packagist or NuGet and verify a clean install outside the workspace. Check wrapper dependency ranges on the registry.
 2. In the application repository, update `backend/src/sdk-versions/published.ts` and the expected offline versions and commands in `sdk-versions.service.spec.ts`. Only include releases that consumers can install.

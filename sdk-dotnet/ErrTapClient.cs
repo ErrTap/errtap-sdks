@@ -69,17 +69,21 @@ public sealed class ErrTapClient : IDisposable
         var data = JsonSerializer.SerializeToNode(payload, JsonOpts)!.AsObject();
         var context = data["context"] as JsonObject ?? new JsonObject();
         if (context.Parent == null) data["context"] = context;
-        if (_options.GetContext?.Invoke() is { } scope)
+        try
         {
-            foreach (var (key, value) in scope)
+            if (_options.GetContext?.Invoke() is { } scope)
             {
-                if (key == "user")
+                foreach (var (key, value) in scope)
                 {
-                    if (!log) data["user"] ??= JsonSerializer.SerializeToNode(FitBag(value), JsonOpts);
+                    if (key == "user")
+                    {
+                        if (!log) data["user"] ??= JsonSerializer.SerializeToNode(FitBag(value), JsonOpts);
+                    }
+                    else context[key] ??= JsonSerializer.SerializeToNode(value, JsonOpts);
                 }
-                else context[key] ??= JsonSerializer.SerializeToNode(value, JsonOpts);
             }
         }
+        catch { /* user hook: missing context must not cost the error report */ }
         if (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity)
         {
             context["traceId"] ??= activity.TraceId.ToString();
@@ -89,6 +93,7 @@ public sealed class ErrTapClient : IDisposable
         Stamp(context);
         if (_options.ScrubSensitive) Scrub(data);
         if (_options.BeforeSend?.Invoke(data, log ? "log" : "error") == false) return null;
+        if (_options.BeforeSend != null && _options.ScrubSensitive) Scrub(data);
         if (data["message"] is JsonValue message && message.TryGetValue<string>(out var content))
             data["message"] = Truncate(content, log ? 8192 : 2000);
         foreach (var (field, max) in FieldLimits)
@@ -287,7 +292,12 @@ public sealed class ErrTapClient : IDisposable
         }
 
         var id = Interlocked.Increment(ref _nextPendingId);
-        _inFlight.AddOrUpdate(url, 1, (_, n) => n + 1);
+        if (_inFlight.AddOrUpdate(url, 1, (_, n) => n + 1) > MaxInFlight)
+        {
+            _inFlight.AddOrUpdate(url, 0, (_, n) => n - 1);
+            Diagnostic("busy");
+            return;
+        }
         var task = SendWithRetryAsync(url, body, Guid.NewGuid().ToString("N"));
         _pending[id] = task;
         _ = task.ContinueWith(
@@ -305,6 +315,11 @@ public sealed class ErrTapClient : IDisposable
     {
         for (var attempt = 0; attempt <= TransportRetries; attempt++)
         {
+            if (_pausedUntilTicks.TryGetValue(url, out var until) && DateTime.UtcNow.Ticks < until)
+            {
+                Diagnostic("paused");
+                return;
+            }
             var shouldRetry = true;
             try
             {
@@ -323,8 +338,13 @@ public sealed class ErrTapClient : IDisposable
                     var wait = retryAfter?.Delta
                         ?? (retryAfter?.Date is { } at ? at - DateTimeOffset.UtcNow : (TimeSpan?)null)
                         ?? TimeSpan.FromMinutes(1);
-                    if (wait > TimeSpan.FromHours(1)) wait = TimeSpan.FromHours(1);
-                    _pausedUntilTicks[url] = DateTime.UtcNow.Add(wait).Ticks;
+                    if (wait > TimeSpan.FromHours(1) &&
+                        res.Headers.TryGetValues("X-ErrTap-Intake-Reason", out var reasons) &&
+                        reasons.Any(reason => reason is "monthly_quota" or "priority_reserve"))
+                        wait = TimeSpan.FromHours(1);
+                    var now = DateTime.UtcNow;
+                    var resumeAt = now.Ticks + Math.Clamp(wait.Ticks, 0, DateTime.MaxValue.Ticks - now.Ticks);
+                    _pausedUntilTicks.AddOrUpdate(url, resumeAt, (_, previous) => Math.Max(resumeAt, previous));
                     return;
                 }
                 // other 4xx (bad DSN, too large) fail identically on retry

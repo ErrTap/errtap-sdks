@@ -21,7 +21,10 @@ const cfg = { dsn: 'https://et_test@example.test/1', exitOnFatal: false };
 const originalFetch = globalThis.fetch;
 const calls = [];
 const accepted = { ok: true, status: 202 };
-const rateLimit = seconds => ({ ok: false, status: 429, headers: new Headers({ 'Retry-After': seconds }) });
+const rateLimit = (seconds, reason) => ({
+  ok: false, status: 429,
+  headers: new Headers({ 'Retry-After': seconds, ...(reason && { 'X-ErrTap-Intake-Reason': reason }) }),
+});
 function setOffline(t) {
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
@@ -129,20 +132,20 @@ for (const [name, sdk] of [['browser', browser], ['react-native', native]]) {
     assert.equal(sdk.getDeliveryStats().error.buffer_full, 1);
     navigator.onLine = true;
     answer = () => rateLimit('1');
-    for (let i = 0; i < 4; i++) { await sdk.flush(); now += 1000; }
+    for (let i = 0; i < 4; i++) { await sdk.flush(); now += 200_000; }
     assert.equal(sdk.getDeliveryStats().error.attempt_limit, 1);
     assert.deepEqual(calls.map(c => c.message), Array(4).fill('m0'));
     now += 3600_000;
     await sdk.flush();
     assert.equal(sdk.getDeliveryStats().error.expired, 19);
-    answer = () => rateLimit('86400');
+    answer = () => rateLimit('86400', 'priority_reserve');
     await sdk.captureMessage('quota');
     await tick();
     now += 3600_001;
-    await sdk.captureMessage('still-paused');
+    await sdk.captureMessage('hourly-probe');
     await tick();
     await sdk.flush();
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 6);
     assert.equal(sdk.getDeliveryStats().error.retry_window_exceeded, 2);
   });
   test(name + ' abandons the old queue on re-initialization during a flush', async t => {
@@ -216,4 +219,133 @@ test('HTTP-date pause retains the first request and an unrelated log remains del
   await browser.flush();
   assert.deepEqual(calls.map(c => c.message), ['first', 'log', 'first', 'second']);
   assert.equal(calls[0].id, calls[2].id);
+});
+
+for (const [name, sdk] of [['browser', browser], ['node', node], ['react-native', native]]) {
+  test(name + ' resumes within an hour of a monthly quota reply', async t => {
+    let now = 10000;
+    t.mock.method(Date, 'now', () => now);
+    sdk.init(cfg);
+    answer = () => rateLimit(String(20 * 86400), 'monthly_quota');
+    await sdk.captureMessage('over quota');
+    await tick();
+    answer = () => accepted;
+    now += 3599_000;
+    await sdk.captureMessage('paused');
+    await tick();
+    assert.equal(calls.length, 1);
+    now += 1000;
+    await sdk.captureMessage('upgraded');
+    await tick();
+    assert.equal(calls.at(-1).message, 'upgraded');
+  });
+
+  test(name + ' respects long non-quota windows', async t => {
+    let now = 10000;
+    t.mock.method(Date, 'now', () => now);
+    sdk.init(cfg);
+    answer = () => rateLimit('7200');
+    await sdk.captureMessage('throttled');
+    await tick();
+    answer = () => accepted;
+    now += 7199_000;
+    await sdk.captureMessage('still paused');
+    await tick();
+    assert.equal(calls.length, 1);
+    now += 1000;
+    await sdk.captureMessage('retry');
+    await tick();
+    assert.equal(calls.at(-1).message, 'retry');
+  });
+
+  test(name + ' backs off a failing item without starving later reports', async t => {
+    let now = 10000;
+    t.mock.method(Date, 'now', () => now);
+    sdk.init({ ...cfg, bufferOffline: true, deliveryStats: true });
+    answer = call => call.message === 'poison' ? { ok: false, status: 503 } : accepted;
+    await sdk.captureMessage('poison');
+    await tick();
+    const failedCalls = calls.length;
+    for (let i = 0; i < 24; i++) {
+      now += 5;
+      await sdk.captureMessage('valid-' + i);
+      await tick();
+    }
+    assert.equal(calls.length, failedCalls + 24);
+    assert.equal(sdk.getDeliveryStats().error.accepted, 24);
+    assert.equal(sdk.getDeliveryStats().error.buffer_full, undefined);
+    answer = () => accepted;
+    now += 1000;
+    await Promise.all([sdk.flush(), sdk.flush()]);
+    assert.equal(calls.length, failedCalls + 25);
+    assert.equal(calls.at(-1).id, calls[0].id);
+  });
+
+  for (const [kind, down] of [['network', () => { throw new TypeError('down'); }], ['503', () => ({ ok: false, status: 503 })]]) {
+    test(name + ' keeps every buffered error through a short ' + kind + ' outage', async () => {
+      sdk.init({ ...cfg, bufferOffline: true });
+      answer = down;
+      const messages = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6'];
+      for (const message of messages) { await sdk.captureMessage(message); await tick(); }
+      calls.length = 0;
+      answer = () => accepted;
+      await sdk.flush();
+      assert.deepEqual(calls.map(c => c.message).sort(), messages);
+    });
+  }
+}
+
+test('an explicit flush waits for an automatic retry and picks up skipped items exactly once', async t => {
+  let now = 10_000;
+  t.mock.method(Date, 'now', () => now);
+  native.init({ ...cfg, bufferOffline: true });
+  answer = () => ({ ok: false, status: 503 });
+  native.captureMessage('first');
+  await tick();
+  now += 100;
+  native.captureMessage('second');
+  await tick();
+  now += 1000;
+  const gate = Promise.withResolvers();
+  answer = call => call.message === 'first' ? gate.promise : accepted;
+  native.captureMessage('third');
+  await tick();
+  const waiting = Promise.all([native.flush(), native.flush()]);
+  answer = () => accepted;
+  gate.resolve({ ok: false, status: 503 });
+  await waiting;
+  assert.equal(calls.filter(c => c.message === 'third').length, 1);
+  assert.equal(calls.filter(c => c.message === 'second').length, 2);
+  assert.equal(calls.at(-1).message, 'first');
+  assert.equal(calls.at(-1).id, calls[0].id);
+});
+
+test('a wrapper that hides the transport bypass does not make the SDK trace itself', async () => {
+  for (const sdk of [browser, node, native]) {
+    calls.length = 0;
+    const plain = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async (url, init) => {
+      if (++requests > 20) throw Error('loop');
+      return url === 'https://app.test/' ? accepted : plain(url, init);
+    };
+    sdk.init(cfg);
+    const inner = sdk.instrumentFetch(globalThis.fetch);
+    globalThis.fetch = (...args) => inner(...args);
+    await fetch('https://app.test/');
+    for (let i = 0; i < 20; i++) await tick();
+    assert.equal(requests, 2, 'one app request and one span');
+    globalThis.fetch = plain;
+  }
+});
+
+test('a suppressed repeat keeps the link to the browser error already sent', async () => {
+  browser.init(cfg);
+  const error = Error('same');
+  await browser.captureException(error);
+  const id = browser.lastEventId();
+  assert.ok(id);
+  await browser.captureException(error);
+  assert.equal(calls.length, 1);
+  assert.equal(browser.lastEventId(), id);
 });

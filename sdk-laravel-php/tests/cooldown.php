@@ -1,5 +1,6 @@
 <?php
 // Simulate cURL, no network. Test actual transport path and deterministic parsing.
+namespace Illuminate\Support { class ServiceProvider {} }
 namespace ErrTap {
     $calls = [];
     $responses = [];
@@ -12,6 +13,7 @@ namespace ErrTap {
         $ch->status = $response[0];
         $fn = $ch->options[CURLOPT_HEADERFUNCTION];
         $fn($ch, 'HTTP/1.1 ' . $ch->status . "\r\n");
+        if (isset($response[2])) $fn($ch, 'x-errtap-intake-reason: ' . $response[2] . "\r\n");
         if ($response[1] !== null) $fn($ch, 'retry-after: ' . $response[1] . "\r\n");
         return '{}';
     }
@@ -65,5 +67,40 @@ namespace {
     $init();
     ErrTap::captureMessage('expired');
     check(count($calls) === 4 && end($outcomes) === 'accepted', 'expired cooldown resumes');
+    foreach (['monthly_quota' => 3600, 'priority_reserve' => 3600, 'other' => 7200] as $reason => $expected) {
+        $cache = [];
+        $init('et_' . $reason);
+        $responses[] = [429, '7200', $reason];
+        ErrTap::captureMessage('limit');
+        check(abs(reset($cache) - microtime(true) - $expected) < 2, 'wait for ' . $reason);
+    }
+    // Simulate a second worker publishing its shorter window while this one waits.
+    require __DIR__ . '/../src/ErrTapServiceProvider.php';
+    $store = new \ReflectionMethod(\ErrTap\ErrTapServiceProvider::class, 'storeCooldown');
+    $shared = new class {
+        public float $until = 0;
+        public function lock($name, $ttl) { return $this; }
+        public function block($timeout, $callback) {
+            check($timeout > 0 && $timeout <= 1, 'lock has bounded wait');
+            if (!$this->until) $this->until = 30;
+            return $callback();
+        }
+        public function get($key, $default) { return $this->until; }
+        public function put($key, $until, $seconds) { $this->until = $until; return true; }
+    };
+    $store->invoke(null, $shared, 'project', 120, 120);
+    check($shared->until === 120.0, 'longer cooldown survives lock contention');
+    $store->invoke(null, $shared, 'project', 60, 60);
+    check($shared->until === 120.0, 'shorter cooldown cannot replace longer one');
+
+    ErrTap::init([
+        'dsn' => 'https://et_failed_cache@example.test/1',
+        'cooldownWrite' => fn () => throw new \RuntimeException('lock timeout'),
+        'onDiagnostic' => function ($event) use (&$outcomes) { $outcomes[] = $event['outcome']; },
+    ]);
+    $responses[] = [429, '60'];
+    ErrTap::captureMessage('lock timeout');
+    ErrTap::captureMessage('still paused');
+    check(array_slice($outcomes, -3) === ['cooldown_write_failed', 'rate_limited', 'paused'], 'local fallback');
     echo "cooldown checks OK\n";
 }

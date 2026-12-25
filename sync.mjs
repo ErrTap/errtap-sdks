@@ -38,6 +38,7 @@ function generate(glueFile) {
     // not expose it as a supported application API.
     .replace('export function addBreadcrumb(', glueFile === 'browser.js' ? 'export function addBreadcrumb(' : 'function addBreadcrumb(')
     .replace('export function configure(', 'function configure(')
+    .replace('export async function captureFatal(', 'async function captureFatal(')
     // browser.js feeds it; it is plumbing, not application API
     .replace('export function sendVitals(', 'function sendVitals(');
   const glue = readFileSync(join(SDK, 'sdk-js', glueFile), 'utf8')

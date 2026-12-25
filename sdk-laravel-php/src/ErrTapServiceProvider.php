@@ -25,6 +25,17 @@ class ErrTapServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__ . '/../config/errtap.php', 'errtap');
     }
 
+    private static function storeCooldown($cache, string $key, float $until, int $seconds): void
+    {
+        // A non-blocking lock would silently lose a longer concurrent cooldown.
+        // Bound the wait and fall back to local state on timeout or cache failure.
+        $cache->lock($key . ':lock', 5)->block(1, static function () use ($cache, $key, $until, $seconds) {
+            if ((float) $cache->get($key, 0) < $until && !$cache->put($key, $until, $seconds)) {
+                throw new \RuntimeException('Could not persist ErrTap cooldown');
+            }
+        });
+    }
+
     public function boot(): void
     {
         $this->publishes([
@@ -69,9 +80,7 @@ class ErrTapServiceProvider extends ServiceProvider
             $opts['cooldownRead'] = static fn ($key) => \Illuminate\Support\Facades\Cache::store($cooldownStore)->get($key);
             $opts['cooldownWrite'] = static function ($key, $until, $seconds) use ($cooldownStore) {
                 $cache = \Illuminate\Support\Facades\Cache::store($cooldownStore);
-                $cache->lock($key . ':lock', 5)->get(static function () use ($cache, $key, $until, $seconds) {
-                    if ((float) $cache->get($key, 0) < $until) $cache->put($key, $until, $seconds);
-                });
+                self::storeCooldown($cache, $key, $until, $seconds);
             };
         }
         ErrTap::init($opts);

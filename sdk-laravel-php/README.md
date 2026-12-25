@@ -2,7 +2,7 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. No Composer dependencies.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.4.2)
+- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.4.3)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
@@ -13,7 +13,7 @@ composer require errtap/laravel
 
 **Protect sensitive data.** In 0.4.1 and later, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.
 
-With scrubbing enabled, 0.4.2 checks both the input and the accepted output of `beforeSend`. On earlier versions, the callback can add sensitive values after scrubbing. Avoid adding credentials in callbacks. Returning `null` or throwing from a callback drops the event.
+With scrubbing enabled, 0.4.2 and later check both the input and the accepted output of `beforeSend`. On earlier versions, the callback can add sensitive values after scrubbing. Avoid adding credentials in callbacks. Returning `null` or throwing from a callback drops the event.
 
 The service provider is auto-discovered. Add your DSN to `.env`:
 
@@ -140,8 +140,9 @@ ERRTAP_QUEUE_CONTROL_TOKEN=<upload-token>   # Project settings → Upload tokens
 
 - During HTTP requests, events are held and sent after the response has gone out (on `terminating`), so a slow or unreachable ErrTap never delays your users. A shutdown hook also flushes after fatal errors.
 - Console commands and queue workers send immediately.
-- Each request has a 2-second connect and 3-second total timeout. Network errors, `408` and `5xx` are retried twice; one flush never holds a worker longer than 5 seconds.
-- Other `4xx`, including `429`, count as a failed send and aren't retried. The SDK doesn't read `Retry-After` or pause later sends.
+- Each request has a 2-second connect and 3-second total timeout. Network errors, `408` and `5xx` are retried twice; a flush stops starting new sends after five seconds. An in-flight request can finish later.
+- Other `4xx` responses are final. From 0.4.3, a `429` pauses later sends to the affected endpoint for the same credential. The SDK honors `Retry-After` (60 seconds if missing). For monthly quota or priority reserve limits it permits another send after at most one hour. Set `ERRTAP_RETRY_AFTER_MAX_SECONDS` to a shorter quota recheck interval in seconds.
+- The pause is local to the current PHP runtime by default. Set `ERRTAP_COOLDOWN_CACHE_STORE=redis` to share it across workers using a Laravel cache store with atomic locks. The lock wait is limited to one second. On a cache write failure, the local pause remains in effect and `onDiagnostic` reports `cooldown_write_failed`.
 - A single request holds at most 50 pending events.
 - Telemetry never throws into your application.
 
@@ -160,7 +161,7 @@ For front-end assets built with Vite, use [`@errtap/browser`](../sdk-js-browser)
 
 ## Cron heartbeats
 
-There is no heartbeat helper. Create a monitor under **Cron**, then ping its URL when a scheduled task succeeds:
+Use `ErrTap::checkIn` for start and completion markers. For a simple success ping, create a monitor under **Cron**, then ping its URL when a scheduled task succeeds:
 
 ```php
 use Illuminate\Support\Facades\Http;

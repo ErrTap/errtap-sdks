@@ -67,3 +67,32 @@ test('--unhandled-rejections=warn keeps the process alive', async () => {
     server.close();
   }
 });
+
+test('a crash is reported ahead of a stuck offline queue', async () => {
+  const got = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d)).on('end', () => {
+      const { message } = JSON.parse(body);
+      res.statusCode = message === 'CRASH' ? 202 : 503;
+      if (message === 'CRASH') got.push(message);
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const { port } = server.address();
+    const { code } = await runChild(`
+      init({ dsn: 'et_test', endpoint: 'http://127.0.0.1:${port}/ingest/error', bufferOffline: true });
+      const { captureException } = await import(${JSON.stringify(SDK)});
+      await captureException(new Error('old'));
+      void captureException(new Error('older'));
+      setTimeout(() => { throw new Error('CRASH'); }, 50);
+    `, { port });
+    assert.equal(code, 1);
+    assert.deepEqual(got, ['CRASH']);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

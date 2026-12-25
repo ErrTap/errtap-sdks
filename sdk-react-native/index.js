@@ -128,7 +128,7 @@ export function init(options) {
     logEndpoint: resolved.logEndpoint,
   };
 
-  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.3' }, (...args) => {
+  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.4' }, (...args) => {
     if (runtime === telemetry) return sendLog(...args);
   }, stringifySafely);
   telemetry = runtime;
@@ -383,12 +383,15 @@ async function sendPending(pending, storage, current) {
   const done = await deliver(cfg.endpoint, pending.body, pending.id, true);
   if (!current()) return;
   if (done) return remove();
+  pending.retryAt = delivery.resumeAt(cfg.endpoint);
+  if (pending.retryAt > Date.now()) {
+    pending.attempts--; // a quota reply is not a failed send; the seven-day limit still applies
+    return save();
+  }
   if (pending.attempts >= 4) {
     telemetry.diagnose('error', 'attempt_limit');
     return remove();
   }
-  pending.retryAt = delivery.resumeAt(cfg.endpoint);
-  if (pending.retryAt > Date.now()) await save();
 }
 
 function sendLog(level, message, data) {

@@ -47,6 +47,7 @@ test('scrubs a detached copy before filtering and keeps breadcrumb history bound
     beforeSend(event) {
       if (event.message === 'drop') return null;
       if (event.message === 'throw') throw Error();
+      event.context.headers = { authorization: ['private'] };
       return event;
     },
     getContext: () => ({ requestId: 'request', user: { id: 42 } }),
@@ -59,6 +60,7 @@ test('scrubs a detached copy before filtering and keeps breadcrumb history bound
   assert.equal(calls.length, 1);
   assert.ok(!calls[0].req.body.includes('private'));
   assert.equal(calls[0].data.context.url, '/api');
+  assert.equal(calls[0].data.context.headers.authorization, '[redacted]');
   assert.equal(calls[0].data.context.breadcrumbs.length, 20);
   assert.equal(calls[0].data.context.breadcrumbs[0].message, 'action-10');
   assert.equal(calls[0].data.user.id, 42);

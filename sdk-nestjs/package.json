@@ -1,6 +1,6 @@
 {
   "name": "@errtap/nestjs",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "ErrTap NestJS error tracking module",
   "type": "module",
   "main": "index.js",
@@ -14,7 +14,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@errtap/node": "^0.5.1"
+    "@errtap/node": "^0.5.2"
   },
   "peerDependencies": {
     "@nestjs/common": ">=10.0.0",

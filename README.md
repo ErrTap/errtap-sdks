@@ -62,7 +62,7 @@ All SDKs follow these rules:
 - **Never break the host app.** A missing or invalid DSN turns the SDK into a no-op, and send failures are swallowed.
 - **Same DSN format.** `https://et_<key>@<host>/<project>`, or a bare `et_…` key together with an explicit `endpoint`.
 - **Idempotent sends.** Every error or log carries an `Idempotency-Key`, so retries are stored once.
-- **Rate limits.** The JavaScript SDKs pause the affected endpoint for the full `Retry-After` period. With `bufferOffline: true`, call `flush()` after a short pause. Events that would expire before retry are discarded. The memory queue holds 20 events for up to an hour or four send rounds. React Native can also save a fatal crash to device storage.
+- **Rate limits.** The JavaScript SDKs pause the affected endpoint after a `429`. Check the version-specific package README for quota recheck behavior. With `bufferOffline: true`, call `flush()` after a short pause. Events that would expire before retry are discarded. The memory queue holds 20 events for up to an hour. Additional retry limits depend on the SDK version. React Native can also save a fatal crash to device storage.
 - **Local delivery counters.** In the JavaScript SDKs, enable `deliveryStats: true` and read `getDeliveryStats()?.log?.rate_limited ?? 0`. Counters reset on init and do not consume quota.
 - **Asynchronous ingest.** The API answers `202` once an event is queued; issues appear a moment later.
 

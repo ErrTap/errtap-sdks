@@ -114,7 +114,7 @@ test('fields are cut to the backend DTO caps so the event is not rejected', asyn
   assert.equal(log.message.length, 8192); // LogEventDto.message
   assert.equal(error.message.length, 2000); // ErrorEventDto.message
   assert.ok(error.stacktrace.length <= 50_000);
-  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.3' }); // over the 32KB metadata cap
+  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.4' }); // over the 32KB metadata cap
   assert.equal(fallback.truncated, true);
   assert.ok(fallback.message.length <= 2000);
   assert.ok(fallback.environment.length <= 100);
@@ -136,7 +136,7 @@ test('without TextEncoder, non-ASCII context is still measured in UTF-8 bytes', 
     // well under the cap: the SDK also adds breadcrumbs to context
     sdk.captureMessage('under', { context: { notes: '中'.repeat(4_000) } });
     await tick(20);
-    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.3' }); // 36,000 bytes > 32KB
+    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.4' }); // 36,000 bytes > 32KB
     assert.equal(bodies[1].context.notes.length, 4_000); // 12,000 bytes fits
   } finally {
     globalThis.TextEncoder = encoder;
@@ -190,6 +190,36 @@ test('stored fatal retains the retry window and key across launches, then flushe
   await Promise.all([sdk.flush(), sdk.flush()]);
   assert.deepEqual(sent, [sent[0], sent[0]]);
   assert.equal(storage.map.has('errtap:pending-fatal'), false);
+});
+
+test('a saved crash survives repeated quota rechecks and recovers on the original key', async t => {
+  let now = 10_000;
+  t.mock.method(Date, 'now', () => now);
+  const storage = memoryStorage();
+  const keys = [];
+  globalThis.fetch = async (_url, req) => {
+    keys.push(req.headers['Idempotency-Key']);
+    return keys.length <= 5
+      ? { ok: false, status: 429, headers: new Headers({ 'Retry-After': '518400', 'X-ErrTap-Intake-Reason': 'monthly_quota' }) }
+      : { ok: true, status: 202 };
+  };
+  init({ storage });
+  installed(Error('quota crash'), true);
+  await sdk.flush();
+  for (let i = 1; i <= 5; i++) {
+    const pending = JSON.parse(storage.map.get('errtap:pending-fatal'));
+    assert.equal(pending.attempts, 0);
+    assert.equal(pending.retryAt, now + 3600_000);
+    now += 3599_999;
+    init({ storage });
+    await sdk.flush();
+    assert.equal(keys.length, i);
+    now++;
+    await Promise.all([sdk.flush(), sdk.flush()]);
+  }
+  assert.equal(keys.length, 6);
+  assert.equal(new Set(keys).size, 1);
+  assert.equal(storage.map.size, 0);
 });
 
 test('stored fatals expire and never cross projects', async t => {

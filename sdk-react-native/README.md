@@ -2,7 +2,7 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.3)
+- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.4)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
@@ -151,7 +151,7 @@ MIT
 
 ## Diagnostics and tracing
 
-The delivery counters and retry behavior below require SDK 0.5.1 or later.
+Delivery counters are available from 0.5.1. The retry behavior below applies from 0.5.4.
 
 ### Request context and delivery
 
@@ -161,14 +161,16 @@ The delivery counters and retry behavior below require SDK 0.5.1 or later.
 |---|---|
 | `getContext` | Return request-local values such as `requestId` and `traceId`. A nested `user` goes on error events only. |
 | `beforeSend` | A synchronous function of `(event, kind)`. Return the edited JSON object to send it or `null` to drop it. Exceptions discard the event. |
-| `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Free text, stack traces and email addresses may still contain personal data. |
+| `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Scrubbing runs before and after `beforeSend`. Free text, stack traces and email addresses may still contain personal data. |
 | `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
 | `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
-| `bufferOffline` | Keep up to 20 errors and logs in memory. The next event is dropped when full. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+| `bufferOffline` | Keep up to 20 errors and logs in memory. When full, the buffer drops the next event it cannot send. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
 
-Buffered sends keep their original keys and order within each endpoint. The SDK checks expiry on retry and drops events after one hour or four send rounds. A long quota pause beyond that lifetime drops affected events with `retry_window_exceeded` while keeping the full pause. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
+Buffered sends keep their original keys. New events can overtake a failed event. New arrivals trigger retries of eligible buffered items with exponential backoff and jitter up to one minute. An explicit `flush()` skips this local delay and still respects server pauses. The SDK checks expiry on retry and drops events after one hour, or once the server has answered four send rounds over at least ten minutes. Rounds that never reach the server do not count.
 
-With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four attempts or seven days when next checked.
+For monthly quota and priority reserve responses, the SDK caps the pause at one hour so an upgrade can take effect before the monthly reset. Other limits honor the full `Retry-After`. Events that would expire during a pause are dropped with `retry_window_exceeded`. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
+
+With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four failed attempts or seven days when next checked. A quota pause does not consume an attempt.
 
 Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
 
@@ -176,7 +178,7 @@ Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` 
 
 ### Sessions and breadcrumbs
 
-Set `sessions: true` to emit one anonymous `errtap.session` log per initialization. Initialize once per page or app launch and supply a release and environment that match the deployment marker. This measures instrumented launches. Each start consumes one log. Fatal events must use `level: 'fatal'` or `'critical'` to count as crashes.
+Set `sessions: true` to emit one anonymous `errtap.session` log per initialization. Initialize once per page or app launch and supply a release and environment that match the deployment marker. Each start consumes one log. These launch markers alone cannot establish a crash-free session rate. Release health requires authenticated starts and terminal outcomes from a trusted server-side collector. See [session coverage](https://docs.errtap.com/concepts/performance).
 
 Call `addBreadcrumb('checkout opened', { step: 1 })` before important actions. Up to 20 recent entries are attached to the next errors. Only use non-sensitive labels and small payloads.
 

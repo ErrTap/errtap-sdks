@@ -1,6 +1,6 @@
 import { requestScope } from '../sdk-node/scope.js';
 import { transportFetch } from './telemetry.js';
-import { configure, captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn } from './core.js';
+import { configure, captureFatal, captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn } from './core.js';
 
 export { captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
 
@@ -34,9 +34,9 @@ async function reportFatal(report) {
  */
 export function init(options = {}, adapter) {
   const exitOnFatal = options.exitOnFatal !== false;
-  const identity = adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.1' }
-    : adapter === 'nestjs' ? { sdkName: '@errtap/nestjs', sdkVersion: '0.5.1' }
-    : { sdkName: '@errtap/node', sdkVersion: '0.5.1' };
+  const identity = adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.2' }
+    : adapter === 'nestjs' ? { sdkName: '@errtap/nestjs', sdkVersion: '0.5.2' }
+    : { sdkName: '@errtap/node', sdkVersion: '0.5.2' };
   configure(options, () => ({ context: { node: process.version, platform: process.platform } }), {}, {}, identity, requestScope);
 
   // Edge / workers expose a partial `process` without EventEmitter APIs.
@@ -51,19 +51,21 @@ export function init(options = {}, adapter) {
       if (!exitOnFatal) return void captureException(err);
       // listening suppresses Node's own crash output, so print it ourselves
       console.error(err);
-      await reportFatal(() => captureException(err, { level: 'fatal' }));
+      await reportFatal(() => captureFatal(err, { level: 'fatal' }));
       if (typeof process.exit === 'function') process.exit(1);
     };
     rejectionHandler = async (reason) => {
       const fatal = exitOnFatal && rejectionsAreFatal();
-      const extra = fatal ? { level: 'fatal' } : {};
-      const report = () =>
-        reason instanceof Error
-          ? captureException(reason, extra)
-          : captureMessage(`Unhandled rejection: ${String(reason)}`, extra);
-      if (!fatal) return void report();
+      if (!fatal) {
+        return void (reason instanceof Error
+          ? captureException(reason)
+          : captureMessage(`Unhandled rejection: ${String(reason)}`));
+      }
       console.error(reason);
-      await reportFatal(report);
+      await reportFatal(() => captureFatal(reason, {
+        level: 'fatal',
+        ...(reason instanceof Error ? {} : { message: `Unhandled rejection: ${String(reason)}`, type: 'Message' }),
+      }));
       if (typeof process.exit === 'function') process.exit(1);
     };
     process.on('uncaughtException', uncaughtHandler);

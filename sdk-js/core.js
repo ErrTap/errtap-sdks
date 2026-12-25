@@ -146,17 +146,17 @@ function withinRate(kind) {
   return ++window.count <= limits.maxPerMinute;
 }
 
-/** Drop an error identical to one sent within `dedupeMs` (render loops, rAF, intervals). */
-function isRepeat(payload) {
-  if (!limits.dedupeMs) return false;
+/** An error identical to one sent within `dedupeMs` (render loops, rAF, intervals) is
+ *  dropped. Returns the reference of the one already sent, so feedback still links to it. */
+function repeatOf(payload, reference) {
+  if (!limits.dedupeMs) return;
   const key = `${payload.type}|${payload.message}|${String(payload.stacktrace ?? '').slice(0, 1000)}`;
   const now = Date.now();
   const last = recentErrors.get(key);
-  if (last !== undefined && now - last < limits.dedupeMs) return true;
+  if (last && now - last.at < limits.dedupeMs) return last.reference;
   recentErrors.delete(key); // re-insert so the map stays in recency order
-  recentErrors.set(key, now);
+  recentErrors.set(key, { at: now, reference });
   if (recentErrors.size > 200) recentErrors.delete(recentErrors.keys().next().value);
-  return false;
 }
 
 function transportInit(body, id = telemetryId()) {
@@ -303,22 +303,31 @@ export async function flush() {
   await delivery?.flush();
 }
 
-async function sendWithRetry(url, init, kind, reference) {
+async function sendWithRetry(url, init, kind, reference, persistent) {
   const bytes = init.keepalive && limits.keepaliveMaxBytes ? jsonBytes(init.body) : 0;
-  await delivery.submit(url, init, kind, { bytes, reference });
+  await delivery.submit(url, init, kind, { bytes, reference, persistent });
 }
 
 /** @param {Error} error — anything thrown is accepted, including `throw null` */
 export function captureException(error, extra = {}) {
+  return sendError(exceptionPayload(error, extra));
+}
+
+function exceptionPayload(error, extra) {
   const e = error !== null && typeof error === 'object' ? error : {};
-  return sendError(
-    {
-      message: e.message || String(error),
-      type: e.name || 'Error',
-      stacktrace: e.stack,
-      ...extra,
-    },
-  );
+  return {
+    message: e.message || String(error),
+    type: e.name || 'Error',
+    stacktrace: e.stack,
+    ...extra,
+  };
+}
+
+/** A dying process cannot wait behind the offline queue: send its report first, then
+ *  use what is left of the caller's time for anything still queued. */
+export async function captureFatal(error, extra = {}) {
+  await sendError(exceptionPayload(error, extra), true);
+  await flush();
 }
 
 export function captureMessage(message, extra = {}) {
@@ -330,7 +339,7 @@ export function lastEventId() {
   return feedbackScope ? references.get(feedbackScope.current())?.id : pageReference?.id;
 }
 
-function sendError(payload) {
+function sendError(payload, direct) {
   if (!cfg) return Promise.resolve();
   // Replace before filtering. A late response updates its own reference only.
   // The buffered envelope never retains the request, its user or breadcrumbs.
@@ -341,7 +350,9 @@ function sendError(payload) {
   } else {
     pageReference = reference;
   }
-  if (isRepeat(payload) || !withinRate('error')) {
+  const sent = repeatOf(payload, reference);
+  if (sent && !feedbackScope) pageReference = sent;
+  if (sent || !withinRate('error')) {
     telemetry.diagnose('error', 'suppressed');
     return Promise.resolve();
   }
@@ -352,7 +363,7 @@ function sendError(payload) {
   const id = telemetryId();
   // Browser dialogs historically read the ID immediately, before the request settles.
   if (!feedbackScope) reference.id = id;
-  return sendWithRetry(cfg.endpoint, transportInit(body, id), 'error', reference);
+  return sendWithRetry(cfg.endpoint, transportInit(body, id), 'error', reference, direct);
 }
 
 /**

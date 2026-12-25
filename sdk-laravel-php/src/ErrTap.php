@@ -15,7 +15,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.4.2';
+    public const VERSION = '0.4.3';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -204,7 +204,7 @@ class ErrTap
     {
         $value = trim($value ?? '');
         if (preg_match('/^\d+$/D', $value)) {
-            return max(1, (int) min($max, (float) $value));
+            return max(1, min($max, (int) $value));
         }
         // Only HTTP date, never relative text or a date supplied by the app.
         $date = preg_match('/^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/D', $value)
@@ -244,6 +244,7 @@ class ErrTap
                 self::untracked(fn () => (self::$cfg['cooldownWrite'])($key, $until, $seconds));
             }
         } catch (Throwable $ignored) {
+            self::diagnostic('cooldown_write_failed');
         }
     }
 
@@ -618,9 +619,9 @@ class ErrTap
         }
         for ($attempt = 0; $attempt <= self::TRANSPORT_RETRIES; $attempt++) {
             $response = null;
-            $retryAfter = null;
+            $retryAfter = $reason = null;
             try {
-                $status = self::sendOnce($url, $body, $authorization, $idempotencyKey, $response, $retryAfter);
+                $status = self::sendOnce($url, $body, $authorization, $idempotencyKey, $response, $retryAfter, $reason);
             } catch (Throwable $ignored) {
                 $status = 0; // never crash the host app over telemetry
             }
@@ -629,7 +630,8 @@ class ErrTap
                 return is_string($response) ? $response : '';
             }
             if ($status === 429) {
-                $max = max(1, min(3600, (int) ($cfg['retryAfterMaxSeconds'] ?? 3600)));
+                $quota = in_array($reason, ['monthly_quota', 'priority_reserve'], true);
+                $max = $quota ? max(1, min(3600, (int) ($cfg['retryAfterMaxSeconds'] ?? 3600))) : PHP_INT_MAX;
                 $now = self::clock();
                 self::pause($cooldownKey, $now, self::retryAfterSeconds($retryAfter, $now, $max));
                 self::diagnostic('rate_limited', 429);
@@ -651,7 +653,7 @@ class ErrTap
     }
 
     /** @return int HTTP status, or 0 on a network error */
-    private static function sendOnce(string $url, string $body, string $authorization, string $idempotencyKey, &$response = null, ?string &$retryAfter = null): int
+    private static function sendOnce(string $url, string $body, string $authorization, string $idempotencyKey, &$response = null, ?string &$retryAfter = null, ?string &$reason = null): int
     {
         $ch = curl_init($url);
         if ($ch === false) {
@@ -665,8 +667,9 @@ class ErrTap
                 ...($authorization !== '' ? ['Authorization: ' . $authorization] : []),
                 'Idempotency-Key: ' . $idempotencyKey,
             ],
-            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$retryAfter): int {
-                if (str_starts_with($line, 'HTTP/')) $retryAfter = null;
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$retryAfter, &$reason): int {
+                if (str_starts_with($line, 'HTTP/')) $retryAfter = $reason = null;
+                if (stripos($line, 'X-ErrTap-Intake-Reason:') === 0) $reason = trim(substr($line, strlen('X-ErrTap-Intake-Reason:')));
                 if (stripos($line, 'Retry-After:') === 0) $retryAfter = trim(substr($line, 12));
                 return strlen($line);
             },

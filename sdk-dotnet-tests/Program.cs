@@ -6,6 +6,7 @@ await RetriesTransientResponsesAndFlushes();
 await DoesNotRetryClientErrors();
 await SerializationFailuresStayInsideTheSdk();
 await PausesAfterRateLimit();
+await QuotaAndProviderWindows();
 await CapsSendsInFlight();
 await LogRateLimitDoesNotPauseErrors();
 await EventTagsMergeWithConfiguredTags();
@@ -77,6 +78,29 @@ static async Task PausesAfterRateLimit()
     await client.FlushAsync();
 
     Assert(handler.Attempts == 1, "a 429 must not be retried, and later sends to that endpoint wait out Retry-After");
+}
+
+static async Task QuotaAndProviderWindows()
+{
+    foreach (var reason in new[] { "monthly_quota", "priority_reserve", "rate_limit" })
+    {
+        var handler = new RecordingHandler(_ =>
+        {
+            var res = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            res.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(2));
+            res.Headers.Add("X-ErrTap-Intake-Reason", reason);
+            return res;
+        });
+        using var http = new HttpClient(handler);
+        using var client = NewClient(http);
+        client.CaptureMessage("limited");
+        await client.FlushAsync();
+        var field = typeof(ErrTapClient).GetField("_pausedUntilTicks", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var pauses = (IDictionary<string, long>)field.GetValue(client)!;
+        var wait = new DateTime(pauses.Values.Single(), DateTimeKind.Utc) - DateTime.UtcNow;
+        var expected = TimeSpan.FromHours(reason == "rate_limit" ? 2 : 1);
+        Assert(Math.Abs((wait - expected).TotalSeconds) < 2, $"wrong window for {reason}");
+    }
 }
 
 static async Task CapsSendsInFlight()
@@ -188,6 +212,7 @@ static async Task DiagnosticsAndSpans()
         GetContext = () => new Dictionary<string, object?> { ["requestId"] = "req-id", ["user"] = new { id = 5 } },
         BeforeSend = (data, kind) => {
             data["context"]!["sdkVersion"] = "fake";
+            data["context"]!["apiKey"] = "private";
             return data["message"]?.GetValue<string>() != "drop";
         },
         OnDiagnostic = (outcome, _) => outcomes.Add(outcome),
@@ -198,10 +223,29 @@ static async Task DiagnosticsAndSpans()
     client.RecordSpan("db.query", "products", TimeSpan.FromMilliseconds(13));
     client.CaptureMessage("boom");
     await client.FlushAsync();
+    var hook = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.Accepted));
+    using var hookHttp = new HttpClient(hook);
+    using var broken = new ErrTapClient(new ErrTapOptions
+    {
+        Dsn = "https://et_key@example.invalid/1",
+        GetContext = () => throw new InvalidOperationException("no request scope"),
+    }, hookHttp);
+    broken.CaptureMessage("original");
+    await broken.FlushAsync();
+    Assert(hook.Attempts == 1 && hook.Bodies[0].Contains("original"), "a throwing GetContext keeps the report");
+    using var unsafeFilter = new ErrTapClient(new ErrTapOptions
+    {
+        Dsn = "https://et_key@example.invalid/1",
+        BeforeSend = (_, _) => throw new InvalidOperationException("privacy filter failed"),
+    }, hookHttp);
+    unsafeFilter.CaptureMessage("must drop");
+    await unsafeFilter.FlushAsync();
+    Assert(hook.Attempts == 1, "a throwing privacy hook must suppress the event");
     Assert(outcomes.Contains("filtered") && handler.Attempts == 3, "filtered events are never sent");
     var log = JsonDocument.Parse(handler.Bodies[0]).RootElement;
     var ctx = log.GetProperty("context");
-    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.3.0", "version protected");
+    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.3.1", "version protected");
+    Assert(ctx.GetProperty("apiKey").GetString() == "[redacted]", "scrubs additions by BeforeSend");
     Assert(ctx.GetProperty("authorization").GetString() == "[redacted]" && !log.TryGetProperty("user", out _), "scrubs log");
     var span = JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("context");
     Assert(span.GetProperty("traceId").GetString() == activity.TraceId.ToString(), "activity trace");
