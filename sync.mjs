@@ -5,8 +5,8 @@
 //   node sdk/sync.mjs          # rewrite the generated files
 //   node sdk/sync.mjs --check  # exit 1 if a generated file is stale (CI)
 // @errtap/react-native stays hand-written — its send pipeline intentionally
-// diverges (platform tags, per-event context); the backend parity spec guards
-// its resolveDsn copy.
+// diverges (platform tags, per-event context). Its tests compare valid DSNs
+// with the shared parser on runtimes with and without full URL support.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

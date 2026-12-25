@@ -2,20 +2,22 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native` v0.5.2](https://www.npmjs.com/package/@errtap/react-native/v/0.5.2)
+- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.3)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
 
 ```bash
-npm install @errtap/react-native@0.5.2
+npm install @errtap/react-native
 # optional, for offline crash persistence
 npm i @react-native-async-storage/async-storage
 ```
 
 ## Quick start
 
-**React Native before 0.80.** Upgrade to SDK 0.5.2 to use a full URL DSN on older runtimes. You can pass the full DSN as `dsn` and omit `endpoint`. If you supply an invalid DSN, the SDK warns that reporting is off.
+**React Native before 0.80.** Use SDK 0.5.2 or later to use a full URL DSN on older runtimes. You can pass the full DSN as `dsn` and omit `endpoint`. If you supply an invalid DSN, the SDK warns that reporting is off.
+
+SDK 0.5.3 adds full host and port validation on every runtime. Use ASCII hostnames (Punycode for internationalized names), standard IPv4 or bracketed IPv6. An endpoint override must be an absolute HTTP or HTTPS URL without embedded credentials. Use ports 1 through 65535. A malformed destination disables reporting and triggers a warning.
 
 The bare key and explicit endpoint below also work with 0.5.1, where URL parsing can silently disable reporting. For `https://et_example@api.errtap.com/42`, the key is `et_example` and the endpoint is `https://api.errtap.com/ingest/error`. Use your own DSN host.
 

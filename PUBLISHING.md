@@ -1,13 +1,29 @@
 # ErrTap SDK release runbook
 
-All releases in the [SDK installation table](README.md) are published. The five npm patches below shipped on December 25, 2026, followed the same day by two fixes:
+## Laravel 0.4.2 and React Native 0.5.3
 
-- Laravel **v0.4.1** redacts secrets nested in arrays when `scrubSensitive` is on.
-- React Native **0.5.2** accepts URL DSNs on React Native before 0.80 and warns when a DSN is unusable.
+These source patches protect callback output in Laravel and validate React Native destinations. The [install table](README.md) tracks releases verified on the public registries. The individual package READMEs identify the source version and install the latest available release. Confirm the [source mirrors](https://github.com/ErrTap/observer-app/actions/workflows/sync-sdk-mirrors.yml) have synced.
 
-ErrTap for .NET 0.3.0 remains current. No publication or release tags are pending.
+Run these commands in the application repository with Node 24.9+, PHP, Composer, GitHub write access to the Laravel mirror and an npm session for the ErrTap scope. The first block makes no release.
 
-The npm commands below document that release. For a new batch, update the versions and package list first. Never repack a published version to compare integrity after a README change. Use the original release tarball.
+```bash
+git switch main
+git pull --ff-only origin main
+npm ci
+bash scripts/publish-sdk-patches.sh --check
+```
+
+The second command **publishes**. It checks the mirror and packages, pushes only the Laravel tag, verifies Packagist indexing and the source commit, publishes the React Native tarball and verifies its npm integrity. It never moves an existing tag. Complete any npm approval in your browser.
+
+```bash
+bash scripts/publish-sdk-patches.sh --publish
+```
+
+If a registry is still indexing, wait and recheck before retrying. The same command skips matching live artifacts. If npm has a pending approval, check `npm stage list @errtap/react-native` first. Keep the printed tarball for verification. After both releases, follow section 4. A scheduled check flags registry drift independently of app deployment.
+
+## Previous release record
+
+The following commands document the earlier five-package release. Do not run them for the two patches above.
 
 | Package | Previous | Published | Changes |
 |---|---|---|---|
@@ -94,7 +110,7 @@ Install the exact versions above in a disposable or staging consumer. Save its p
 1. Check the stable version on npm, Packagist or NuGet and verify a clean install outside the workspace. Check wrapper dependency ranges on the registry.
 2. In the application repository, update `backend/src/sdk-versions/published.ts` and the expected offline versions and commands in `sdk-versions.service.spec.ts`. Only include releases that consumers can install.
 3. Run `npm run docs:sdks` from the repository root. Review the generated guide and README changes, including any dependency notes and feature minimums. Update the changelog and this release record.
-4. Run `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
+4. Run `npm run verify:sdks`, `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
 5. Push the changes to main. Verify the app deployments and source mirrors, then compare Project settings → Install SDK and the published guides with the registries. The mirror workflows update source only. Documentation edits do not require republishing packages.
 
 ## Future releases

@@ -114,7 +114,7 @@ test('fields are cut to the backend DTO caps so the event is not rejected', asyn
   assert.equal(log.message.length, 8192); // LogEventDto.message
   assert.equal(error.message.length, 2000); // ErrorEventDto.message
   assert.ok(error.stacktrace.length <= 50_000);
-  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.2' }); // over the 32KB metadata cap
+  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.3' }); // over the 32KB metadata cap
   assert.equal(fallback.truncated, true);
   assert.ok(fallback.message.length <= 2000);
   assert.ok(fallback.environment.length <= 100);
@@ -136,7 +136,7 @@ test('without TextEncoder, non-ASCII context is still measured in UTF-8 bytes', 
     // well under the cap: the SDK also adds breadcrumbs to context
     sdk.captureMessage('under', { context: { notes: '中'.repeat(4_000) } });
     await tick(20);
-    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.2' }); // 36,000 bytes > 32KB
+    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.3' }); // 36,000 bytes > 32KB
     assert.equal(bodies[1].context.notes.length, 4_000); // 12,000 bytes fits
   } finally {
     globalThis.TextEncoder = encoder;
@@ -232,4 +232,69 @@ test('an unusable DSN warns instead of failing silently', t => {
   assert.equal(warn.mock.callCount(), 1);
   sdk.init({});
   assert.equal(warn.mock.callCount(), 1);
+});
+
+test('rejects an incomplete host instead of truncating the destination', () => {
+  assert.equal(sdk.resolveDsn('https://et_example@api .invalid/1'), null);
+});
+
+test('rejects a nonnumeric port', () => {
+  assert.equal(sdk.resolveDsn('https://et_example@example.invalid:badport/1'), null);
+});
+
+test('matches the shared SDK for valid URL DSNs and bare keys on both URL runtimes', async t => {
+  const { resolveDsn } = await import('../sdk-js/core.js');
+  const cases = [
+    ['https://et_key@Ingest.example.test/1'],
+    ['HTTPS://et_key@Ingest.example.test:443/2'],
+    ['http://et_k%65y@localhost:4000/1'],
+    ['https://et_abc@my-ingest.example.test:65535'],
+    ['http://et_abc@127.0.0.1:80/42'],
+    ['http://et_abc@[::1]:4000/42'],
+    ['https://et_abc@[2001:db8::1]/5'],
+    ['et_test', 'https://example.test:8443/custom/error?env=qa'],
+    ['https://et_key@ingest.example.test/7', 'http://localhost:4000/ingest/error'],
+  ];
+  const expected = cases.map(args => resolveDsn(...args));
+  const original = globalThis.URL;
+  t.after(() => { globalThis.URL = original; });
+  for (const implementation of [original, class {
+    get username() { throw new Error('URL.username is not implemented'); }
+    get origin() { throw new Error('URL.origin is not implemented'); }
+  }]) {
+    globalThis.URL = implementation;
+    for (const [i, args] of cases.entries()) {
+      assert.ok(expected[i]);
+      assert.deepEqual(sdk.resolveDsn(...args), expected[i]);
+    }
+  }
+});
+
+test('malformed DSNs and overrides disable delivery and issue one generic warning per init', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fetch = t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 202 }));
+  const url = 'https://et_key@api.example.test/1';
+  const invalid = [
+    ...['', '.example', 'example..test', '-bad.test', 'bad-.test', 'api .test', 'example.test\\extra',
+      'api:0', 'api:65536', 'api:-1', 'api:', 'api:80:80', 'api:badport', 'api:4.2', 'api:12abc',
+      '127.0.0.256', '127.1', '127.00.0.1', '::1', '[1234]', '[:::]', '[1::2::3]', '[::1]:bad',
+      'api@test.invalid', 'api.test\n', 'a'.repeat(64) + '.test'].map(host => ['https://et_key@' + host + '/1']),
+    ['https://et_%00@api.test/1'], ['https://et_%%@api.test/1'], ['ftp://et_key@api.test/1'],
+    ['https://api.test/1', 'https://example.test/ingest/error'], ['et_key'], ['et_bad key', 'http://localhost/ingest/error'],
+    ['et_key', 'https://api.test:99999/ingest/error'], [url, 'https://api .test/ingest/error'],
+    [url, 'https://other@api.test/ingest/error'], [url, '/ingest/error'], [url, 123], [42], [{}],
+  ];
+  init();
+  for (const [dsn, endpoint] of invalid) {
+    assert.equal(sdk.resolveDsn(dsn, endpoint), null, String(dsn));
+    assert.doesNotThrow(() => sdk.init({ dsn, endpoint, sessions: true }));
+    sdk.captureMessage('disabled');
+    sdk.logger.info('disabled');
+  }
+  await sdk.flush();
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(warn.mock.callCount(), invalid.length);
+  for (const call of warn.mock.calls) {
+    assert.deepEqual(call.arguments, ['[ErrTap] Invalid DSN. Error reporting is off.']);
+  }
 });

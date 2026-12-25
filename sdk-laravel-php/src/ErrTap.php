@@ -15,7 +15,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.4.1';
+    public const VERSION = '0.4.2';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -24,6 +24,7 @@ class ErrTap
         if (self::$cfg) self::$cfg['getContext'] = $callback;
     }
 
+    /** With scrubSensitive enabled, both the callback input and its accepted return value are scrubbed. */
     public static function beforeSend(?callable $callback): void
     {
         if (self::$cfg) self::$cfg['beforeSend'] = $callback;
@@ -97,6 +98,13 @@ class ErrTap
         return $context;
     }
 
+    private static function scrubPayload(array $payload): array
+    {
+        // Normalize nested objects and recursive references at each callback boundary.
+        $json = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        return self::scrub(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
+    }
+
     private static function scrub(array $event): array
     {
         foreach ($event as $key => $value) {
@@ -139,16 +147,15 @@ class ErrTap
         unset($scope['user']);
         $payload['context'] = self::IDENTITY + $payload['context'] + $scope;
         try {
-            if (!empty(self::$cfg['scrubSensitive'])) {
-                // Normalize objects and recursive data before traversing.
-                $payload = self::scrub(json_decode(json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
-            }
+            $scrub = !empty(self::$cfg['scrubSensitive']);
+            if ($scrub) $payload = self::scrubPayload($payload);
             if (!empty(self::$cfg['beforeSend'])) {
                 $payload = (self::$cfg['beforeSend'])($payload, $isLog ? 'log' : 'error');
                 if (!is_array($payload)) {
                     self::diagnostic('filtered');
                     return null;
                 }
+                if ($scrub) $payload = self::scrubPayload($payload);
             }
             $context = self::IDENTITY + (array) ($payload['context'] ?? []);
             $payload['context'] = self::fitBag($context) ?? self::IDENTITY + ['php' => PHP_VERSION, 'sdk' => 'laravel'];

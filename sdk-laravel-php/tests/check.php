@@ -65,9 +65,45 @@ ErrTap::captureMessage('nested', ['context' => [
 [$event] = sent();
 check(!str_contains(json_encode($event), 'SECRET'), 'secrets nested in arrays are redacted');
 check($event['context']['headers'] === ['authorization' => '[redacted]', 'cookie' => '[redacted]', 'accept' => ['text/html']], 'harmless headers survive');
+// A filter sees scrubbed input and may attach fresh metadata, including nested objects.
+$seen = [];
+ErrTap::beforeSend(static function (array $event, string $kind) use (&$seen): array {
+    $seen[$kind] = $event['context']['password'];
+    $event['context']['headers'] = (object) [
+        'Authorization' => ['Bearer HOOK_SECRET'],
+        'Cookie' => ['session=HOOK_SECRET'],
+        'Accept' => ['application/json'],
+    ];
+    $event['context']['request'] = ['uri' => '/pay?code=HOOK_SECRET#private'];
+    $event['context']['sdkVersion'] = 'spoofed';
+    $event['tags']['api-key'] = 'HOOK_SECRET';
+    $event['url'] = '/checkout#HOOK_SECRET';
+    return $event;
+});
+ErrTap::info('filtered log', ['password' => 'private']);
+ErrTap::captureMessage('filtered error', ['context' => ['password' => 'private']]);
+$filtered = sent();
+check($seen === ['log' => '[redacted]', 'error' => '[redacted]'], 'hooks see only scrubbed input');
+check(count($filtered) === 2, 'both accepted callbacks send');
+foreach ($filtered as $event) {
+    check(!str_contains(json_encode($event), 'HOOK_SECRET'), 'callback cannot reintroduce credentials');
+    check($event['context']['headers'] === ['Authorization' => '[redacted]', 'Cookie' => '[redacted]', 'Accept' => ['application/json']], 'nested headers from callbacks');
+    check($event['context']['request']['uri'] === '/pay' && $event['url'] === '/checkout', 'callback URL fields scrubbed');
+    check($event['context']['sdkVersion'] === ErrTap::VERSION, 'SDK identity survives callbacks');
+    check($event['tags']['api-key'] === '[redacted]', 'callback tags scrubbed');
+}
+
 ErrTap::beforeSend(fn () => null);
 ErrTap::info('private');
 ErrTap::beforeSend(fn () => throw new RuntimeException('broken hook'));
 ErrTap::captureMessage('sensitive');
 check(sent() === [], 'failing and rejecting hooks prevent delivery');
+ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'scrubSensitive' => false]);
+ErrTap::beforeSend(static function (array $event): array {
+    $event['context']['token'] = 'opt-in-test';
+    return $event;
+});
+ErrTap::info('scrubbing off');
+[$event] = sent();
+check($event['context']['token'] === 'opt-in-test', 'scrubbing remains opt-in');
 echo "ok\n";

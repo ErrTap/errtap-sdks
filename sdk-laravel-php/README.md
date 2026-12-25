@@ -2,16 +2,18 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. No Composer dependencies.
 
-- Package: [`errtap/laravel` v0.4.1](https://packagist.org/packages/errtap/laravel#v0.4.1)
+- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.4.2)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
 
 ```bash
-composer require errtap/laravel:0.4.1
+composer require errtap/laravel
 ```
 
-**Protect sensitive data.** In 0.4.1, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.
+**Protect sensitive data.** In 0.4.1 and later, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.
+
+With scrubbing enabled, 0.4.2 checks both the input and the accepted output of `beforeSend`. On earlier versions, the callback can add sensitive values after scrubbing. Avoid adding credentials in callbacks. Returning `null` or throwing from a callback drops the event.
 
 The service provider is auto-discovered. Add your DSN to `.env`:
 

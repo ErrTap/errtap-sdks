@@ -30,59 +30,77 @@ const METADATA_MAX_BYTES = 32 * 1024; // MAX_INGEST_METADATA_BYTES, per tags/con
 const FATAL_FLUSH_MS = 2000;
 const PENDING_FATAL_KEY = 'errtap:pending-fatal';
 
-// React Native before 0.80 ships a URL whose `username` and `origin` throw. Shadow it with
-// the two fields resolveDsn needs, so that function stays identical in every SDK.
-class URL {
-  constructor(value) {
-    const match = /^(https?):\/\/(?:([^:@/?#]*)(?::[^@/?#]*)?@)?([^@/?#\s]+)/i.exec(value);
-    if (!match) throw new TypeError('Invalid URL');
-    this.username = match[2] || '';
-    this.origin = `${match[1]}://${match[3]}`.toLowerCase();
-  }
+function isIpv4(host) {
+  const octets = host.split('.');
+  return octets.length === 4 && octets.every(s => /^(0|[1-9][0-9]{0,2})$/.test(s) && Number(s) <= 255);
 }
 
-/**
- * Parse a Sentry-style URL DSN (`https://et_key@host[:port]`) or a bare key.
- * @param {string} dsn
- * @param {string} [endpointOverride]
- * @returns {{ key: string, endpoint: string, logEndpoint: string } | null}
- */
+function isIpv6(address) {
+  // A trailing dotted IPv4 address occupies two 16-bit groups.
+  if (address.includes('.')) {
+    const tail = address.lastIndexOf(':') + 1;
+    if (!tail || !isIpv4(address.slice(tail))) return false;
+    address = address.slice(0, tail) + '0:0';
+  }
+  const halves = address.split('::');
+  if (halves.length > 2) return false;
+  const groups = halves.flatMap(half => half ? half.split(':') : []);
+  return (halves.length === 2 ? groups.length < 8 : groups.length === 8) &&
+    groups.every(group => /^[a-f0-9]{1,4}$/.test(group));
+}
+
+function validHost(host) {
+  if (host.startsWith('[')) return isIpv6(host.slice(1, -1));
+  const name = host.replace(/\.$/, '');
+  if (name.length > 253) return false;
+  // A numeric final label triggers IPv4 parsing in URL implementations. Reject
+  // abbreviated, octal and hexadecimal addresses instead of guessing the target.
+  if (/(^|\.)(\d+|0x[0-9a-f]*)$/.test(name)) return isIpv4(name);
+  return name.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+}
+
+// React Native before 0.80 throws on URL.username and URL.origin. Validate the
+// entire authority on every runtime so a malformed DSN cannot redirect a report.
+function parseIngestUrl(value) {
+  if (typeof value !== 'string' || /[\s\\\x00-\x1f\x7f]/.test(value)) return null;
+  const parts = /^(https?):\/\/(?:([^:@/?#]+)(?::[^@/?#]*)?@)?(\[[a-f0-9:.]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?(?:[/?#].*)?$/i.exec(value);
+  if (!parts) return null;
+  const [, scheme, username, host, port] = parts;
+  if (!validHost(host.toLowerCase())) return null;
+  const protocol = scheme.toLowerCase();
+  const defaultPort = protocol === 'https' ? 443 : 80;
+  const number = port === undefined ? defaultPort : Number(port);
+  if (number < 1 || number > 65535) return null;
+  const origin = protocol + '://' + host.toLowerCase() + (number === defaultPort ? '' : ':' + number);
+  return { username, origin };
+}
+
+/** Accept a URL DSN or a bare project key with an absolute HTTP(S) endpoint. */
 export function resolveDsn(dsn, endpointOverride) {
-  if (!dsn) return null;
+  if (typeof dsn !== 'string' || !dsn) return null;
+  let key = dsn;
+  let origin;
   if (dsn.includes('@')) {
+    const parsed = parseIngestUrl(dsn);
+    if (!parsed?.username) return null;
     try {
-      const u = new URL(dsn);
-      const key = decodeURIComponent(u.username);
-      if (!key) return null;
-      const origin = u.origin;
-      let logOrigin = origin;
-      if (endpointOverride) {
-        try {
-          logOrigin = new URL(endpointOverride).origin;
-        } catch {
-          /* keep DSN origin */
-        }
-      }
-      return {
-        key,
-        endpoint: endpointOverride || `${origin}/ingest/error`,
-        logEndpoint: `${logOrigin}/ingest/log`,
-      };
+      key = decodeURIComponent(parsed.username);
     } catch {
       return null;
     }
+    origin = parsed.origin;
   }
-  if (!endpointOverride) return null;
-  let origin;
-  try {
-    origin = new URL(endpointOverride).origin;
-  } catch {
-    origin = null;
+  if (!/^[a-z0-9._~-]+$/i.test(key)) return null;
+  if (endpointOverride != null) {
+    const override = parseIngestUrl(endpointOverride);
+    if (!override || override.username) return null;
+    origin = override.origin;
   }
+  if (!origin) return null;
   return {
-    key: dsn,
-    endpoint: endpointOverride,
-    logEndpoint: origin ? `${origin}/ingest/log` : endpointOverride.replace(/\/ingest\/error\/?$/, '/ingest/log'),
+    key,
+    endpoint: endpointOverride ?? origin + '/ingest/error',
+    logEndpoint: origin + '/ingest/log',
   };
 }
 
@@ -96,9 +114,9 @@ export function init(options) {
   telemetry = null;
   delivery = null;
   fatalInFlight = null;
-  const resolved = resolveDsn(options.dsn, options.endpoint);
+  const resolved = resolveDsn(options?.dsn, options?.endpoint);
   if (!resolved) {
-    if (options.dsn) console.warn('[ErrTap] Invalid DSN. Error reporting is off.');
+    if (options?.dsn) console.warn('[ErrTap] Invalid DSN. Error reporting is off.');
     cfg = null;
     return;
   }
@@ -110,7 +128,7 @@ export function init(options) {
     logEndpoint: resolved.logEndpoint,
   };
 
-  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.2' }, (...args) => {
+  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.3' }, (...args) => {
     if (runtime === telemetry) return sendLog(...args);
   }, stringifySafely);
   telemetry = runtime;
