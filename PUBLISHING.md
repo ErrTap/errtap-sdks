@@ -2,9 +2,9 @@
 
 ## Laravel 0.4.2 and React Native 0.5.3
 
-These source patches protect callback output in Laravel and validate React Native destinations. The [install table](README.md) tracks releases verified on the public registries. The individual package READMEs identify the source version and install the latest available release. Confirm the [source mirrors](https://github.com/ErrTap/observer-app/actions/workflows/sync-sdk-mirrors.yml) have synced.
+Both patches were published and verified on December 25, 2026. [Laravel v0.4.2](https://packagist.org/packages/errtap/laravel#v0.4.2) matches the [tagged commit](https://github.com/ErrTap/errtap-laravel/commit/5af3c76e8e8c8a167bded1537c1d1e4c3300608b) and scrubs callback output when enabled. [React Native 0.5.3](https://www.npmjs.com/package/@errtap/react-native/v/0.5.3) matches the tested npm tarball and validates destinations. See the [install table](README.md) for all seven packages.
 
-Run these commands in the application repository with Node 24.9+, PHP, Composer, GitHub write access to the Laravel mirror and an npm session for the ErrTap scope. The first block makes no release.
+To recheck these two artifacts while they are the latest releases, run the following in a clean application checkout with Node 24.9+, PHP and Composer. This check does not publish.
 
 ```bash
 git switch main
@@ -13,13 +13,7 @@ npm ci
 bash scripts/publish-sdk-patches.sh --check
 ```
 
-The second command **publishes**. It checks the mirror and packages, pushes only the Laravel tag, verifies Packagist indexing and the source commit, publishes the React Native tarball and verifies its npm integrity. It never moves an existing tag. Complete any npm approval in your browser.
-
-```bash
-bash scripts/publish-sdk-patches.sh --publish
-```
-
-If a registry is still indexing, wait and recheck before retrying. The same command skips matching live artifacts. If npm has a pending approval, check `npm stage list @errtap/react-native` first. Keep the printed tarball for verification. After both releases, follow section 4. A scheduled check flags registry drift independently of app deployment.
+The script is specific to this release pair. For ongoing catalog verification, run `npm run verify:sdks`. A scheduled check also flags registry drift independently of app deployment.
 
 ## Previous release record
 

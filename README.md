@@ -8,11 +8,11 @@ Official SDKs for [ErrTap](https://www.errtap.com): error tracking, logs, Web Vi
 | [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.1 | `npm install @errtap/node@0.5.1` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
 | [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.1 | `npm install @errtap/next@0.6.1` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
 | [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.1 | `npm install @errtap/nestjs@0.5.1` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
-| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.2 | `npm install @errtap/react-native@0.5.2` | [React Native](https://docs.errtap.com/platforms/react-native) |
-| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.1 | `composer require errtap/laravel:0.4.1` | [Laravel](https://docs.errtap.com/platforms/laravel) |
+| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.3 | `npm install @errtap/react-native@0.5.3` | [React Native](https://docs.errtap.com/platforms/react-native) |
+| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.2 | `composer require errtap/laravel:0.4.2` | [Laravel](https://docs.errtap.com/platforms/laravel) |
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.0 | `dotnet add package ErrTap --version 0.3.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 
-For React Native before 0.80, upgrade to 0.5.2 for [URL DSN support](./sdk-react-native#quick-start). For Laravel, review the [nested credential warning](./sdk-laravel-php#install) before sending request data.
+The [React Native SDK](./sdk-react-native#install) supports URL DSNs on runtimes before 0.80 and validates the destination host and port. With [Laravel scrubbing](./sdk-laravel-php#install) enabled, the SDK redacts sensitive arrays and checks the output of `beforeSend` before sending events.
 
 Already using a Sentry SDK? Point it at your ErrTap DSN. See [Sentry SDKs](https://docs.errtap.com/platforms/sentry-sdks).
 
