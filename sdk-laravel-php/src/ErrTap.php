@@ -15,7 +15,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.4.0';
+    public const VERSION = '0.4.1';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -99,13 +99,16 @@ class ErrTap
 
     private static function scrub(array $event): array
     {
-        array_walk_recursive($event, static function (&$value, $key) {
+        foreach ($event as $key => $value) {
+            // Test the key first: headers and cookies hold their secrets in nested arrays.
             if (preg_match('/password|passphrase|secret|authorization|cookie|token|api[-_]?key/i', (string) $key)) {
-                $value = '[redacted]';
+                $event[$key] = '[redacted]';
+            } elseif (is_array($value)) {
+                $event[$key] = self::scrub($value);
             } elseif (is_string($value) && preg_match('/^(url|uri|href|referrer)$/i', (string) $key)) {
-                $value = preg_split('/[?#]/', $value, 2)[0];
+                $event[$key] = preg_split('/[?#]/', $value, 2)[0];
             }
-        });
+        }
         return $event;
     }
 

@@ -58,6 +58,13 @@ check($event['context']['password'] === '[redacted]' && $event['url'] === '/path
 check($event['context']['sdkVersion'] === ErrTap::VERSION, 'identity overrides caller');
 check($span['message'] === 'errtap.span' && $span['context']['durationMs'] === 10.5 && $span['context']['traceId'] === str_repeat('a', 32), 'query span linked');
 check(!isset($span['user']) && !isset($span['context']['user']), 'log skips user');
+ErrTap::captureMessage('nested', ['context' => [
+    'headers' => ['authorization' => ['Bearer SECRET'], 'cookie' => ['session=SECRET'], 'accept' => ['text/html']],
+    'cookies' => ['laravel_session' => 'SECRET'], 'request' => ['url' => '/pay?code=SECRET'],
+]]);
+[$event] = sent();
+check(!str_contains(json_encode($event), 'SECRET'), 'secrets nested in arrays are redacted');
+check($event['context']['headers'] === ['authorization' => '[redacted]', 'cookie' => '[redacted]', 'accept' => ['text/html']], 'harmless headers survive');
 ErrTap::beforeSend(fn () => null);
 ErrTap::info('private');
 ErrTap::beforeSend(fn () => throw new RuntimeException('broken hook'));
