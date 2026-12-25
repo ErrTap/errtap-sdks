@@ -2,14 +2,14 @@
 
 Node.js SDK for [ErrTap](https://www.errtap.com). Captures uncaught exceptions and unhandled promise rejections, and sends handled errors, structured logs and user feedback. No dependencies.
 
-- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source version 0.5.1)
+- Package: [`@errtap/node` v0.5.1](https://www.npmjs.com/package/@errtap/node/v/0.5.1)
 - Docs: [docs.errtap.com/platforms/nodejs](https://docs.errtap.com/platforms/nodejs)
 - Framework wrappers built on this package: [`@errtap/nestjs`](../sdk-nestjs), [`@errtap/next`](../sdk-next) (server side)
 
 ## Install
 
 ```bash
-npm i @errtap/node
+npm install @errtap/node@0.5.1
 ```
 
 ## Quick start
@@ -180,7 +180,7 @@ MIT
 
 ## Diagnostics and tracing
 
-The delivery counters and retry behavior below require SDK 0.5.1 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.5.1 or later.
 
 ### Request context and delivery
 

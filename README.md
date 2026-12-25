@@ -2,19 +2,19 @@
 
 Official SDKs for [ErrTap](https://www.errtap.com): error tracking, logs, Web Vitals, uptime and cron monitoring, and alerts for startups.
 
-| Package | Platform | Source version | Install | Docs |
+| Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |
-| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.1 | `npm i @errtap/browser` | [Browser](https://docs.errtap.com/platforms/browser) |
-| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.1 | `npm i @errtap/node` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
-| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.1 | `npm i @errtap/next` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
-| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.1 | `npm i @errtap/nestjs` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
-| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.1 | `npm i @errtap/react-native` | [React Native](https://docs.errtap.com/platforms/react-native) |
-| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.0 | `composer require errtap/laravel` | [Laravel](https://docs.errtap.com/platforms/laravel) |
-| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.0 | `dotnet add package ErrTap` | [.NET](https://docs.errtap.com/platforms/dotnet) |
+| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.1 | `npm install @errtap/browser@0.6.1` | [Browser](https://docs.errtap.com/platforms/browser) |
+| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.1 | `npm install @errtap/node@0.5.1` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
+| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.1 | `npm install @errtap/next@0.6.1` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
+| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.1 | `npm install @errtap/nestjs@0.5.1` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
+| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.1 | `npm install @errtap/react-native@0.5.1` | [React Native](https://docs.errtap.com/platforms/react-native) |
+| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.0 | `composer require errtap/laravel:0.4.0` | [Laravel](https://docs.errtap.com/platforms/laravel) |
+| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.0 | `dotnet add package ErrTap --version 0.3.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 
 Already using a Sentry SDK? Point it at your ErrTap DSN. See [Sentry SDKs](https://docs.errtap.com/platforms/sentry-sdks).
 
-Source versions can lead the public registries. Check the package manager for availability. Maintainers can follow the [release runbook](PUBLISHING.md).
+The versions above are published on npm, Packagist and NuGet. In **Project settings → SDK health**, compare versions reported by your applications with the registry releases. Maintainers can follow the [release runbook](PUBLISHING.md).
 
 ## What each SDK covers
 

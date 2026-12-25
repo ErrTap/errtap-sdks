@@ -2,14 +2,14 @@
 
 Browser SDK for [ErrTap](https://www.errtap.com). Captures uncaught errors and unhandled promise rejections, sends structured logs and user feedback, and reports Core Web Vitals from real visitors. No dependencies.
 
-- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source version 0.6.1)
+- Package: [`@errtap/browser` v0.6.1](https://www.npmjs.com/package/@errtap/browser/v/0.6.1)
 - Docs: [docs.errtap.com/platforms/browser](https://docs.errtap.com/platforms/browser)
 - Using Next.js? Install [`@errtap/next`](../sdk-next) instead; it wraps this package.
 
 ## Install
 
 ```bash
-npm i @errtap/browser
+npm install @errtap/browser@0.6.1
 ```
 
 ## Quick start
@@ -202,7 +202,7 @@ listeners can only capture the component stack when the framework attaches it.
 
 ## Diagnostics and tracing
 
-The delivery counters and retry behavior below require SDK 0.6.1 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.6.1 or later.
 
 ### Request context and delivery
 

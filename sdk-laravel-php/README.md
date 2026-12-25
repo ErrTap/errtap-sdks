@@ -2,13 +2,13 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. No Composer dependencies.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel)
+- Package: [`errtap/laravel` v0.4.0](https://packagist.org/packages/errtap/laravel#v0.4.0)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
 
 ```bash
-composer require errtap/laravel
+composer require errtap/laravel:0.4.0
 ```
 
 The service provider is auto-discovered. Add your DSN to `.env`:
@@ -192,7 +192,7 @@ MIT
 
 ## Diagnostics and tracing in 0.4.0
 
-These options require SDK 0.4.0 or later. Check the published package version before upgrading.
+These options require SDK 0.4.0 or later.
 
 ### Worker upgrades
 

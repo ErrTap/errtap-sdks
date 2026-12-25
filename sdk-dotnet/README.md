@@ -2,13 +2,13 @@
 
 ASP.NET Core SDK for [ErrTap](https://www.errtap.com). Middleware that reports unhandled exceptions, a client for manual capture and structured logs, and a static facade for code outside dependency injection. No dependencies beyond the ASP.NET Core shared framework.
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source version 0.3.0)
+- Package: [`ErrTap` v0.3.0](https://www.nuget.org/packages/ErrTap/0.3.0)
 - Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
 
 ## Install
 
 ```bash
-dotnet add package ErrTap
+dotnet add package ErrTap --version 0.3.0
 ```
 
 ## Quick start
@@ -163,7 +163,7 @@ MIT
 
 ## Diagnostics and tracing in 0.3.0
 
-These options require SDK 0.3.0 or later. Check the published package version before upgrading.
+These options require SDK 0.3.0 or later.
 
 ### Request context and delivery
 

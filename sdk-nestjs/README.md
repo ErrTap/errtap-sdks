@@ -2,14 +2,16 @@
 
 NestJS SDK for [ErrTap](https://www.errtap.com). A module that initializes [`@errtap/node`](../sdk-node) and registers a global exception filter, so unhandled exceptions are reported and Nest still renders its normal error response.
 
-- Package: [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) (source version 0.5.1, depends on `@errtap/node` ^0.5.1)
+- Package: [`@errtap/nestjs` v0.5.1](https://www.npmjs.com/package/@errtap/nestjs/v/0.5.1)
 - Docs: [docs.errtap.com/platforms/nestjs](https://docs.errtap.com/platforms/nestjs)
 
 ## Install
 
 ```bash
-npm i @errtap/nestjs
+npm install @errtap/nestjs@0.5.1
 ```
+
+npm installs `@errtap/node@^0.5.1` with this release.
 
 ## Quick start
 
@@ -137,7 +139,7 @@ MIT
 
 ## Diagnostics and tracing
 
-The delivery counters and retry behavior below require SDK 0.5.1 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.5.1 or later.
 
 ### Request context and delivery
 

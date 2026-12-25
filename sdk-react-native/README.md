@@ -2,13 +2,13 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source version 0.5.1)
+- Package: [`@errtap/react-native` v0.5.1](https://www.npmjs.com/package/@errtap/react-native/v/0.5.1)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
 
 ```bash
-npm i @errtap/react-native
+npm install @errtap/react-native@0.5.1
 # optional, for offline crash persistence
 npm i @react-native-async-storage/async-storage
 ```
@@ -144,7 +144,7 @@ MIT
 
 ## Diagnostics and tracing
 
-The delivery counters and retry behavior below require SDK 0.5.1 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.5.1 or later.
 
 ### Request context and delivery
 

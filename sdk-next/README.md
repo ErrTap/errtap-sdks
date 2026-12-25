@@ -2,14 +2,16 @@
 
 Next.js SDK for [ErrTap](https://www.errtap.com). Reports errors from both sides of an App Router app: the browser (through [`@errtap/browser`](../sdk-js-browser)) and the Node.js server (through [`@errtap/node`](../sdk-node)). Includes a request-error hook, Core Web Vitals, and a source-map uploader.
 
-- Package: [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) (source version 0.6.1, depends on `@errtap/browser` ^0.6.1 and `@errtap/node` ^0.5.1)
+- Package: [`@errtap/next` v0.6.1](https://www.npmjs.com/package/@errtap/next/v/0.6.1)
 - Docs: [docs.errtap.com/platforms/nextjs](https://docs.errtap.com/platforms/nextjs)
 
 ## Install
 
 ```bash
-npm i @errtap/next
+npm install @errtap/next@0.6.1
 ```
+
+npm installs `@errtap/browser@^0.6.1` and `@errtap/node@^0.5.1` with this release.
 
 | Import | Wraps | Use in |
 | --- | --- | --- |
@@ -211,7 +213,7 @@ listeners can only capture the component stack when the framework attaches it.
 
 ## Diagnostics and tracing
 
-The delivery counters and retry behavior below require SDK 0.6.1 or later. Check the published package version before upgrading.
+The delivery counters and retry behavior below require SDK 0.6.1 or later.
 
 ### Request context and delivery
 

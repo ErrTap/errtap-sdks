@@ -1,8 +1,10 @@
 # ErrTap SDK release runbook
 
-This release contains **five npm patches**. Laravel v0.4.0 and ErrTap for .NET 0.3.0 are already published. Skip Packagist, NuGet and all Git tags for this release. Pushing the application to main runs the app deployment and source mirror workflows. The npm release is manual.
+All seven releases in the [SDK installation table](README.md) are published. The five npm patches below shipped on December 25, 2026. Laravel v0.4.0 and ErrTap for .NET 0.3.0 remain current. No publication or release tags are pending for this batch.
 
-| Package | Published baseline | Prepared | Changes |
+The npm commands below document that release. For a new batch, update the versions and package list first. Never repack a published version to compare integrity after a README change. Use the original release tarball.
+
+| Package | Previous | Published | Changes |
 |---|---|---|---|
 | @errtap/browser | 0.6.0 | 0.6.1 | Feedback URL privacy, offline queue and local delivery counters |
 | @errtap/node | 0.5.0 | 0.5.1 | Request-scoped feedback, URL privacy, queue and counters |
@@ -71,7 +73,7 @@ The following block **publishes to npm**. It verifies the base packages before p
 )
 ```
 
-If a registry lookup fails immediately after publishing, wait for indexing and recheck the exact version and integrity. Resolve any discrepancy before proceeding. If an artifact differs, prepare a fresh version in a reviewed commit.
+If npm stages an upload for approval, check `npm stage list` and complete approval before continuing. If a registry lookup fails immediately after publishing, wait for indexing and recheck the exact version and integrity. Resolve any discrepancy before proceeding. If an artifact differs, prepare a fresh version in a reviewed commit.
 
 ## 3. Verify staging and roll back if needed
 
@@ -81,6 +83,14 @@ Install the exact versions above in a disposable or staging consumer. Save its p
 2. Run two simultaneous server requests through `withRequest` or `requestMiddleware`. Await each capture, then verify feedback attaches only within that request. Outside a scope, supply an explicit event ID if linking is required. Verify feedback URLs exclude query and fragment data.
 3. Enable `bufferOffline` and `deliveryStats` on a test client. Simulate a short 429 with a local transport stub. Call `flush()` after the delay, check the original keys and inspect `getDeliveryStats()`. Counters are local and do not use quota. Check React Native storage on a second launch.
 4. If a regression appears, pause further publication and pin the previous versions and lockfile. Roll back the wrappers and base SDKs together, rebuild and redeploy consumers. Release corrections under fresh versions.
+
+## 4. Update the dashboard and guides after publication
+
+1. Check the stable version on npm, Packagist or NuGet and verify a clean install outside the workspace. Check wrapper dependency ranges on the registry.
+2. In the application repository, update `backend/src/sdk-versions/published.ts` and the expected offline versions and commands in `sdk-versions.service.spec.ts`. Only include releases that consumers can install.
+3. Run `npm run docs:sdks` from the repository root. Review the generated guide and README changes, including any dependency notes and feature minimums. Update the changelog and this release record.
+4. Run `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
+5. Push the changes to main. Verify the app deployments and source mirrors, then compare Project settings → Install SDK and the published guides with the registries. The mirror workflows update source only. Documentation edits do not require republishing packages.
 
 ## Future releases
 
