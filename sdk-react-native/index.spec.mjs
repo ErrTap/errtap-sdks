@@ -210,3 +210,26 @@ test('stored fatals expire and never cross projects', async t => {
   assert.equal(sends, 1);
   assert.equal(storage.map.has('errtap:pending-fatal'), false);
 });
+
+test('a URL DSN works with the URL that React Native ships before 0.80', async t => {
+  const original = globalThis.URL;
+  t.after(() => { globalThis.URL = original; });
+  globalThis.URL = class {
+    get username() { throw new Error('URL.username is not implemented'); }
+    get origin() { throw new Error('URL.origin is not implemented'); }
+  };
+  const sent = [];
+  globalThis.fetch = async (url, req) => { sent.push([url, req.headers.Authorization]); return { ok: true, status: 202 }; };
+  sdk.init({ dsn: 'https://et_abc@Ingest.example.test:8443/1' });
+  sdk.captureException(Error('old runtime'));
+  await tick(10);
+  assert.deepEqual(sent, [['https://ingest.example.test:8443/ingest/error', 'DSN et_abc']]);
+});
+
+test('an unusable DSN warns instead of failing silently', t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  sdk.init({ dsn: 'https://missing-key.example.test/1' });
+  assert.equal(warn.mock.callCount(), 1);
+  sdk.init({});
+  assert.equal(warn.mock.callCount(), 1);
+});

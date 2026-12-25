@@ -30,6 +30,17 @@ const METADATA_MAX_BYTES = 32 * 1024; // MAX_INGEST_METADATA_BYTES, per tags/con
 const FATAL_FLUSH_MS = 2000;
 const PENDING_FATAL_KEY = 'errtap:pending-fatal';
 
+// React Native before 0.80 ships a URL whose `username` and `origin` throw. Shadow it with
+// the two fields resolveDsn needs, so that function stays identical in every SDK.
+class URL {
+  constructor(value) {
+    const match = /^(https?):\/\/(?:([^:@/?#]*)(?::[^@/?#]*)?@)?([^@/?#\s]+)/i.exec(value);
+    if (!match) throw new TypeError('Invalid URL');
+    this.username = match[2] || '';
+    this.origin = `${match[1]}://${match[3]}`.toLowerCase();
+  }
+}
+
 /**
  * Parse a Sentry-style URL DSN (`https://et_key@host[:port]`) or a bare key.
  * @param {string} dsn
@@ -87,6 +98,7 @@ export function init(options) {
   fatalInFlight = null;
   const resolved = resolveDsn(options.dsn, options.endpoint);
   if (!resolved) {
+    if (options.dsn) console.warn('[ErrTap] Invalid DSN. Error reporting is off.');
     cfg = null;
     return;
   }
