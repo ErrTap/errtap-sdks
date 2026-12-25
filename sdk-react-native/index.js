@@ -110,7 +110,7 @@ export function init(options) {
     logEndpoint: resolved.logEndpoint,
   };
 
-  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.1' }, (...args) => {
+  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.2' }, (...args) => {
     if (runtime === telemetry) return sendLog(...args);
   }, stringifySafely);
   telemetry = runtime;

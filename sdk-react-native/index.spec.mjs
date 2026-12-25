@@ -114,7 +114,7 @@ test('fields are cut to the backend DTO caps so the event is not rejected', asyn
   assert.equal(log.message.length, 8192); // LogEventDto.message
   assert.equal(error.message.length, 2000); // ErrorEventDto.message
   assert.ok(error.stacktrace.length <= 50_000);
-  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.1' }); // over the 32KB metadata cap
+  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.2' }); // over the 32KB metadata cap
   assert.equal(fallback.truncated, true);
   assert.ok(fallback.message.length <= 2000);
   assert.ok(fallback.environment.length <= 100);
@@ -136,7 +136,7 @@ test('without TextEncoder, non-ASCII context is still measured in UTF-8 bytes', 
     // well under the cap: the SDK also adds breadcrumbs to context
     sdk.captureMessage('under', { context: { notes: '中'.repeat(4_000) } });
     await tick(20);
-    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.1' }); // 36,000 bytes > 32KB
+    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.2' }); // 36,000 bytes > 32KB
     assert.equal(bodies[1].context.notes.length, 4_000); // 12,000 bytes fits
   } finally {
     globalThis.TextEncoder = encoder;
