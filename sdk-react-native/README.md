@@ -2,20 +2,22 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native` v0.5.1](https://www.npmjs.com/package/@errtap/react-native/v/0.5.1)
+- Package: [`@errtap/react-native` v0.5.2](https://www.npmjs.com/package/@errtap/react-native/v/0.5.2)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
 
 ```bash
-npm install @errtap/react-native@0.5.1
+npm install @errtap/react-native@0.5.2
 # optional, for offline crash persistence
 npm i @react-native-async-storage/async-storage
 ```
 
 ## Quick start
 
-**React Native before 0.80.** In SDK 0.5.1 a full URL DSN can silently disable reporting on these runtimes. Use the bare `et_…` key and the explicit error endpoint shown below. This also works on newer versions. For `https://et_example@api.errtap.com/42`, the key is `et_example` and the endpoint is `https://api.errtap.com/ingest/error`. Use your own DSN host. The source fix on `main` supports URL DSNs on older runtimes and warns about invalid DSNs. It is absent from npm 0.5.1.
+**React Native before 0.80.** Upgrade to SDK 0.5.2 to use a full URL DSN on older runtimes. You can pass the full DSN as `dsn` and omit `endpoint`. If you supply an invalid DSN, the SDK warns that reporting is off.
+
+The bare key and explicit endpoint below also work with 0.5.1, where URL parsing can silently disable reporting. For `https://et_example@api.errtap.com/42`, the key is `et_example` and the endpoint is `https://api.errtap.com/ingest/error`. Use your own DSN host.
 
 Call `init` once, as early as possible in your entry file:
 
