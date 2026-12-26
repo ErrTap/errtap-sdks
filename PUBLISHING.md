@@ -1,8 +1,8 @@
 # ErrTap SDK release runbook
 
-## Prepared, not yet published
+## Verified releases on 26 December 2026
 
-| Package | Published | Prepared | Changes |
+| Package | Previous | Published | Changes |
 |---|---|---|---|
 | errtap/laravel | 0.4.2 | 0.4.3 | Shared cooldown coordination, quota rechecks and diagnostics |
 | @errtap/browser | 0.6.1 | 0.6.2 | One-hour quota recheck, offline queue survives short outages, repeats keep their feedback link, no tracing loop |
@@ -10,9 +10,11 @@
 | @errtap/nestjs | 0.5.1 | 0.5.2 | Requires Node SDK ^0.5.2 |
 | @errtap/next | 0.6.1 | 0.6.2 | Requires browser ^0.6.2 and Node SDK ^0.5.2 |
 | @errtap/react-native | 0.5.3 | 0.5.4 | One-hour quota recheck, offline queue survives short outages, quota replies do not use up a stored crash's attempts |
-| ErrTap (.NET) | 0.3.0 | 0.3.1 | A throwing `GetContext` no longer drops the report |
+| ErrTap (.NET) | 0.3.0 | 0.3.1 | One-hour quota recheck and continued delivery when `GetContext` throws |
 
 ## 1. Verify and publish
+
+This release is complete. Run `bash scripts/publish-sdk-patches.sh --verify` to check it again. For a new release, update the targets and reviewed artifact hashes before publishing. Run only one publisher at a time. npm may accept an upload before its version appears in the registry.
 
 Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 

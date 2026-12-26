@@ -4,13 +4,13 @@ Official SDKs for [ErrTap](https://www.errtap.com): error tracking, logs, Web Vi
 
 | Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |
-| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.1 | `npm install @errtap/browser@0.6.1` | [Browser](https://docs.errtap.com/platforms/browser) |
-| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.1 | `npm install @errtap/node@0.5.1` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
-| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.1 | `npm install @errtap/next@0.6.1` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
-| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.1 | `npm install @errtap/nestjs@0.5.1` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
-| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.3 | `npm install @errtap/react-native@0.5.3` | [React Native](https://docs.errtap.com/platforms/react-native) |
-| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.2 | `composer require errtap/laravel:0.4.2` | [Laravel](https://docs.errtap.com/platforms/laravel) |
-| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.0 | `dotnet add package ErrTap --version 0.3.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
+| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.2 | `npm install @errtap/browser@0.6.2` | [Browser](https://docs.errtap.com/platforms/browser) |
+| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.2 | `npm install @errtap/node@0.5.2` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
+| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.2 | `npm install @errtap/next@0.6.2` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
+| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.2 | `npm install @errtap/nestjs@0.5.2` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
+| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.4 | `npm install @errtap/react-native@0.5.4` | [React Native](https://docs.errtap.com/platforms/react-native) |
+| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.3 | `composer require errtap/laravel:0.4.3` | [Laravel](https://docs.errtap.com/platforms/laravel) |
+| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.1 | `dotnet add package ErrTap --version 0.3.1` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 
 The [React Native SDK](./sdk-react-native#install) supports URL DSNs on runtimes before 0.80 and validates the destination host and port. With [Laravel scrubbing](./sdk-laravel-php#install) enabled, the SDK redacts sensitive arrays and checks the output of `beforeSend` before sending events.
 
@@ -62,7 +62,8 @@ All SDKs follow these rules:
 - **Never break the host app.** A missing or invalid DSN turns the SDK into a no-op, and send failures are swallowed.
 - **Same DSN format.** `https://et_<key>@<host>/<project>`, or a bare `et_…` key together with an explicit `endpoint`.
 - **Idempotent sends.** Every error or log carries an `Idempotency-Key`, so retries are stored once.
-- **Rate limits.** The JavaScript SDKs pause the affected endpoint after a `429`. Check the version-specific package README for quota recheck behavior. With `bufferOffline: true`, call `flush()` after a short pause. Events that would expire before retry are discarded. The memory queue holds 20 events for up to an hour. Additional retry limits depend on the SDK version. React Native can also save a fatal crash to device storage.
+- **Rate limits.** A `429` pauses the affected endpoint. Monthly quota and priority reserve pauses last at most one hour. Other limits use the full `Retry-After`. Laravel can share pauses across workers with `ERRTAP_COOLDOWN_CACHE_STORE`.
+- **Offline delivery.** With `bufferOffline: true`, the JavaScript SDKs hold up to 20 errors and logs in memory for up to one hour. Call `flush()` when connectivity returns. Server pauses still apply. React Native can also save a fatal crash to device storage.
 - **Local delivery counters.** In the JavaScript SDKs, enable `deliveryStats: true` and read `getDeliveryStats()?.log?.rate_limited ?? 0`. Counters reset on init and do not consume quota.
 - **Asynchronous ingest.** The API answers `202` once an event is queued; issues appear a moment later.
 
