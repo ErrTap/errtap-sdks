@@ -1,8 +1,8 @@
 # ErrTap SDK release runbook
 
-## Patch releases prepared on 26 December 2026
+## Releases verified on 26 December 2026
 
-| Package | Published | Prepared | Changes |
+| Package | Previous | Published | Changes |
 |---|---|---|---|
 | errtap/laravel | 0.4.3 | 0.4.4 | Skip paused logs and prioritize exceptions during deferred delivery |
 | @errtap/browser | 0.6.2 | 0.6.3 | Clear rejected feedback links and prioritize errors in the offline buffer |
@@ -14,7 +14,7 @@
 
 ## 1. Verify and publish
 
-Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
+This release is complete. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck it. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
 
 Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
@@ -32,7 +32,7 @@ If approval, indexing or authentication interrupts the run, inspect the registry
 
 ## 2. Check consumers
 
-Install the prepared versions above in a disposable or staging consumer. Save its previous lockfile. Keep synthetic events out of production.
+Install the published versions above in a disposable or staging consumer. Save its previous lockfile. Keep synthetic events out of production.
 
 1. Check SDK identity, release and environment on an error and log in the intended project. Confirm both records in the dashboard after worker processing.
 2. Run two simultaneous server requests through `withRequest` or `requestMiddleware`. Await each capture, then verify feedback attaches only within that request. Outside a scope, supply an explicit event ID if linking is required. Verify feedback URLs exclude query and fragment data.
