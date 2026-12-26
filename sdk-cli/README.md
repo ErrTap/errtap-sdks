@@ -29,6 +29,26 @@ When you approve source maps, the CLI saves a map-only credential under `~/.errt
 
 For self-hosted pairing, export `ERRTAP_APP_URL` for the dashboard and `ERRTAP_ENDPOINT` for the API. Use `--no-open` to open the displayed address yourself. The CLI polls the API, so pairing also works in a remote terminal.
 
+## Upgrade an existing installation
+
+Run `init` in an existing app and the wizard offers to upgrade the SDKs it finds. To review an upgrade directly, run the first command below. Remove `--dry-run` to apply the changes.
+
+```bash
+npx @errtap/cli@latest upgrade --sourcemaps --dry-run
+npx @errtap/cli@latest upgrade --sourcemaps
+```
+
+Use `--sourcemaps` for Next.js. For other SDKs, run `npx @errtap/cli@latest upgrade`. The CLI checks npm’s latest stable releases for direct ErrTap dependencies in the current app. It preserves exact pins, caret or tilde prefixes and dependency sections. It leaves your instrumentation, entry points, DSN and environment files alone. No sign-in is required.
+
+For example, an app on `@errtap/next@^0.6.4` can move to `^0.7.0` while keeping its existing uploader. Turbopack generates server maps by default. For Webpack the CLI adds `experimental.serverSourceMaps: true` to a static Next.js config without replacing other settings. If there is no upload hook, the CLI can add the SDK uploader to a standard Next.js build. Check for separate CI upload steps before accepting a new hook.
+
+Server maps can include original server code. Keep secrets in environment variables. Set the project DSN and `ERRTAP_AUTH_TOKEN` in CI, and use the same release for the SDK and upload. Rebuild and check the server map count in the build output.
+
+- `--no-sourcemaps` leaves build scripts and map settings unchanged. Existing uploaders still run and the upgraded SDK can include server maps.
+- `--no-wizard` skips questions. By default the CLI runs the detected package manager when changes are needed. Add `--no-install` to update the files yourself before installing.
+- Custom dependency sources, ambiguous config, explicit opt-outs and conflicting scripts require manual review. The CLI stops before writing and explains what to check. Use `upgrade --no-sourcemaps` to update supported dependencies separately.
+- If installation fails, the CLI restores its edits and the package manager lockfile. Rerun your installer if it partially updated installed packages.
+
 ## Skip the wizard
 
 ```sh

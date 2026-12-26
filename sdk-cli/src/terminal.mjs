@@ -13,15 +13,19 @@ export const heading = [
 const labels = { next: 'Next.js', vite: 'Vite', expo: 'Expo', node: 'Node.js' };
 const platforms = Object.keys(labels);
 
-export async function wizard(options, detected, pkg, local, ask) {
-  console.log(heading + '\n');
-  const yes = async (question, on) => {
+export function askYes(ask) {
+  return async (question, on) => {
     for (;;) {
       const value = (await ask('  ' + question + dim(on ? ' [Y/n] ' : ' [y/N] '))).trim().toLowerCase();
       if (!value) return on;
       if (['y', 'yes', 'n', 'no'].includes(value)) return value.startsWith('y');
     }
   };
+}
+
+export async function wizard(options, detected, pkg, local, ask) {
+  console.log(heading + '\n');
+  const yes = askYes(ask);
   console.log(pink('  01') + '  ' + bold('Application'));
   if (!options.platform) {
     const choices = detected ? [detected, ...platforms.filter(p => p !== detected)] : platforms;
@@ -62,7 +66,7 @@ export async function wizard(options, detected, pkg, local, ask) {
 }
 
 export async function confirmPlan(files, options, ask) {
-  console.log('\n' + pink('  03') + '  ' + bold('Review changes'));
+  console.log('\n' + pink(options.upgrade ? '  02' : '  03') + '  ' + bold('Review changes'));
   for (const file of files) console.log('      ' + pink('›') + ' ' + file);
   if (options.browser) console.log('      ' + dim('Browser approval' + (options.sourcemaps ? ' · local map credential' : ' · public DSN only')));
   if (options.install) console.log('      ' + dim(options.packageManager + ' install · lifecycle scripts disabled'));

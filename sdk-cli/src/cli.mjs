@@ -27,11 +27,22 @@ function setup(name, description) {
     .option('--dry-run', 'preview files without connecting, writing or installing');
 }
 
-setup('init', 'Set up an application with the guided wizard')
+function managerOptions(command) {
+  return command
+    .addOption(new Option('--package-manager <name>', 'override packageManager and lockfile detection').choices(managers))
+    .option('--install', 'install dependencies with the selected manager')
+    .option('--no-install', 'leave installation to your package manager');
+}
+
+managerOptions(program.command('upgrade').description('Upgrade existing ErrTap SDKs and preserve application code'))
+  .option('--sourcemaps', 'configure Next.js server source maps and reuse existing uploads')
+  .option('--no-sourcemaps', 'leave build settings and scripts unchanged')
+  .option('--no-wizard', 'skip terminal questions')
+  .option('--dry-run', 'look up SDK releases and preview changes without writing or installing')
+  .action(async options => (await import('./init.mjs')).init({ ...options, upgrade: true }));
+
+managerOptions(setup('init', 'Set up an application with the guided wizard'))
   .option('--entry <file>', 'import the SDK before this application entry')
-  .addOption(new Option('--package-manager <name>', 'override packageManager and lockfile detection').choices(managers))
-  .option('--install', 'install dependencies with the selected manager')
-  .option('--no-install', 'leave installation to your package manager')
   .option('--dsn <url>', 'use a public project DSN')
   .addOption(new Option('--browser', 'connect a project in your browser').conflicts('dsn'))
   .action(async options => (await import('./init.mjs')).init(options));

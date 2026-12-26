@@ -1,6 +1,6 @@
 {
   "name": "@errtap/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connect applications, verify ErrTap credentials, upload source maps and mark deployments",
   "type": "module",
   "bin": {
@@ -23,6 +23,8 @@
     "access": "public"
   },
   "dependencies": {
-    "commander": "^15.1.0"
+    "@babel/parser": "^7.29.9",
+    "commander": "^15.1.0",
+    "semver": "^7.8.6"
   }
 }

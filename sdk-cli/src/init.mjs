@@ -1,9 +1,10 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import cli from '../package.json' with { type: 'json' };
 import { detectManager, install } from './manager.mjs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { configuration, destination, localEnv } from './connection.mjs';
-import { wizard, confirmPlan, pink } from './terminal.mjs';
+import { wizard, confirmPlan, pink, heading, askYes } from './terminal.mjs';
 
 const targets = {
   next: ['@errtap/next', '^0.7.0', 'NEXT_PUBLIC_'],
@@ -11,6 +12,8 @@ const targets = {
   node: ['@errtap/node', '^0.5.3', ''],
   expo: ['@errtap/react-native', '^0.5.5', 'EXPO_PUBLIC_'],
 };
+
+const runtimeSDKs = [...Object.values(targets).map(([sdk]) => sdk), '@errtap/nestjs'];
 
 const client = `import { init } from '@errtap/next/client';
 
@@ -73,11 +76,28 @@ export async function init(options) {
 
 async function setup(options, ask) {
   const manifest = read('package.json');
-  if (!manifest) throw new Error('Run init in the app directory containing package.json.');
+  if (!manifest) throw new Error('Run this command in the app directory containing package.json.');
   const pkg = JSON.parse(manifest);
   if (!options.login) options.packageManager ??= detectManager(pkg);
   const before = JSON.stringify(pkg);
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  const existing = runtimeSDKs.filter(name => Object.hasOwn(deps, name));
+  const addingPlatform = options.platform && !existing.includes(targets[options.platform][0]);
+  const fresh = options.login || options.browser || options.dsn || options.entry || options.replace || addingPlatform;
+  if (options.upgrade || (existing.length && !fresh)) {
+    if (!existing.length) throw new Error('No direct ErrTap SDK dependency found. Use errtap init for a new app.');
+    if (ask) console.log(heading + '\n');
+    console.log('Detected ' + existing.join(', ') + ' in package.json.');
+    if (!options.upgrade && !ask) {
+      console.log('Existing installation preserved. Run errtap upgrade --dry-run to review SDK updates.');
+      return;
+    }
+    if (!options.upgrade && !await askYes(ask)('Upgrade existing SDKs and keep your instrumentation?', true)) {
+      return console.log('Cancelled. No files changed.');
+    }
+    const { upgrade } = await import('./upgrade.mjs');
+    return upgrade({ options: { ...options, upgrade: true }, existing, manifest, pkg, ask });
+  }
   const detected = ['next', 'expo', 'vite'].find(name => deps[name]) ||
     (deps['react-native'] || deps['@nestjs/core'] || deps.react ? null : 'node');
   const local = localEnv();
@@ -210,7 +230,7 @@ function planApp({ pkg, manifest, before, deps, sdk, version, platform, prefix, 
         scripts.build += suffix;
       }
     }
-    if (!deps['@errtap/cli']) (pkg.devDependencies ??= {})['@errtap/cli'] = '^0.1.0';
+    if (!deps['@errtap/cli']) (pkg.devDependencies ??= {})['@errtap/cli'] = '^' + cli.version;
     const setting = next
       ? 'productionBrowserSourceMaps: true' + (pkg.scripts.build.includes('--webpack') ? ', experimental: { serverSourceMaps: true }' : '')
       : "build: { sourcemap: 'hidden' }";
