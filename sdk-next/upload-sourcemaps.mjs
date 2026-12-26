@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Upload a Next.js build's browser sourcemaps to ErrTap, then delete them so the
-// minified source isn't served publicly (the maps live on ErrTap for symbolication).
+// Upload a Next.js build's sourcemaps to ErrTap, then delete the browser ones so the
+// source isn't served publicly (the maps live on ErrTap for symbolication). Server maps
+// are never served, so they stay in the build.
 //
 // Usage (as a postbuild step):  errtap-upload-sourcemaps [.next dir]
 // Env:
@@ -10,15 +11,20 @@
 //   ERRTAP_RELEASE | NEXT_PUBLIC_ERRTAP_RELEASE | VERCEL_GIT_COMMIT_SHA   release tag
 //   ERRTAP_ENDPOINT   ingest origin, required only for bare-key DSNs
 //
-// The release MUST match what the client SDK sends (NEXT_PUBLIC_ERRTAP_RELEASE), or
+// The release MUST match what the client and server SDKs send, or
 // events tagged with a different release won't find these maps and stay minified.
 
 import { readdir, readFile, unlink } from 'node:fs/promises';
-import { join, basename, dirname } from 'node:path';
+import { join, basename, dirname, relative, sep } from 'node:path';
 import { resolveDsn } from '@errtap/node';
 
 const MAX_FILES = 50; // backend caps a batch at 50 files / 10MB body
 const MAX_BYTES = 8 * 1024 * 1024; // headroom under the 10MB limit
+const MAX_SERVER_BYTES = 9.5 * 1024 * 1024; // one server map: the backend rejects a 10MB body
+const MAX_NAME = 300; // backend filename limit
+
+// Size in the request body, where the map is a JSON string and every quote is escaped.
+const bodySize = (map) => Buffer.byteLength(JSON.stringify(map));
 
 // Split files into batches that fit the backend's 50-file / ~8MB limits.
 // A single file larger than maxBytes still ships alone (the backend takes it up to 10MB).
@@ -27,7 +33,7 @@ export function planBatches(files, maxFiles = MAX_FILES, maxBytes = MAX_BYTES) {
   let cur = [];
   let bytes = 0;
   for (const f of files) {
-    const size = Buffer.byteLength(f.map);
+    const size = bodySize(f.map);
     if (cur.length && (cur.length >= maxFiles || bytes + size > maxBytes)) {
       batches.push(cur);
       cur = [];
@@ -68,6 +74,24 @@ export function linkMaps(chunks, maps) {
   // A map no chunk claims keeps its own name, as before.
   for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), map: m.text });
   return linked;
+}
+
+/**
+ * Name a server map by its path in the build ("server/app/page.js"), because most server
+ * files share a basename. Next names a server map after its file. Returns undefined for maps
+ * with nothing to show: entry stubs, the bundler runtime and chunks holding only dependencies.
+ */
+export function serverFile(path, map) {
+  let own;
+  try {
+    const { sources = [], sections = [] } = JSON.parse(map);
+    own = [sources, ...sections.map((s) => s.map?.sources ?? [])]
+      .flat()
+      .some((s) => s && !/node_modules\/|\[turbopack\]/.test(s));
+  } catch {
+    return undefined;
+  }
+  return own ? { filename: path.split(sep).join('/').replace(/\.map$/, ''), map } : undefined;
 }
 
 function decode(url) {
@@ -111,9 +135,10 @@ async function main() {
 
   const staticDir = join(nextDir, 'static');
   const mapPaths = await walk(staticDir, '.js.map').catch(() => []);
+  const serverPaths = await walk(join(nextDir, 'server'), '.js.map').catch(() => []);
   if (!mapPaths.length) {
     console.warn(`[errtap] no .js.map files under ${staticDir} — is productionBrowserSourceMaps enabled?`);
-    return;
+    if (!serverPaths.length) return;
   }
 
   const missing = [!token && 'ERRTAP_AUTH_TOKEN', !dsn && 'ERRTAP_DSN', !release && 'ERRTAP_RELEASE'].filter(Boolean);
@@ -141,6 +166,17 @@ async function main() {
   const read = (paths) => Promise.all(paths.map(async (path) => ({ path, text: await readFile(path, 'utf8') })));
   // Stored under the chunk's basename: that is the name a stack frame reports.
   const files = linkMaps(await read(await walk(staticDir, '.js')), await read(mapPaths));
+  const browserCount = files.length;
+  // One at a time: a large app has thousands of server maps, and most are skipped.
+  for (const path of serverPaths) {
+    const file = serverFile(relative(nextDir, path), await readFile(path, 'utf8'));
+    if (!file) continue;
+    if (file.filename.length > MAX_NAME || bodySize(file.map) > MAX_SERVER_BYTES) {
+      console.warn(`[errtap] skipped ${file.filename}: its server sourcemap is over the upload limit.`);
+      continue;
+    }
+    files.push(file);
+  }
 
   let uploaded = 0;
   for (const batch of planBatches(files)) {
@@ -155,7 +191,9 @@ async function main() {
 
   // Remove the maps from the build output so source isn't publicly served.
   await Promise.all(mapPaths.map((p) => unlink(p).catch(() => {})));
-  console.log(`[errtap] uploaded ${uploaded} sourcemaps for release "${release}" and removed them from the build.`);
+  console.log(
+    `[errtap] uploaded ${uploaded} sourcemaps for release "${release}" (${browserCount} browser, ${files.length - browserCount} server) and removed the browser maps from the build.`,
+  );
 }
 
 function selftest() {
@@ -195,6 +233,16 @@ function selftest() {
     names.join('|') === 'url.js {"n":1}|debug.js {"debugId":"d-2"}|same.js {"n":3}|alone.js {"n":4}',
     `chunk to map links: ${names.join('|')}`,
   );
+
+  // escaping counts towards the body: 5MB of quotes is 10MB on the wire
+  assert(planBatches([{ map: '"'.repeat(5e6) }, mk('a.js', 1)]).length === 2, 'escaped size');
+
+  // server maps keep their path; ones without application code are skipped
+  const server = (sources, extra) => serverFile(join('server', 'app', 'page.js.map'), JSON.stringify({ sources, ...extra }));
+  assert(server(['../../lib/a.js', 'node_modules/x/i.js'])?.filename === 'server/app/page.js', 'server path');
+  assert(server([], { sections: [{ map: { sources: ['a.js'] } }] }), 'sectioned server map');
+  assert(!server([]) && !server(['../node_modules/x/i.js', 'turbopack:///[turbopack]/r.ts']), 'server maps to skip');
+  assert(!serverFile('server/a.js.map', 'not json'), 'corrupt server map');
 
   console.log('selftest ok');
 }

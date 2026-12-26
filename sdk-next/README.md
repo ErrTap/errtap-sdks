@@ -144,7 +144,7 @@ Each vitals report counts as one event toward your monthly quota.
 
 ## Source maps and releases
 
-Production browser bundles are minified. ErrTap de-minifies stack frames at ingest when three things line up:
+Production bundles are minified. ErrTap de-minifies browser and server stack frames at ingest when three things line up:
 
 1. **The build emits source maps:**
 
@@ -153,7 +153,7 @@ Production browser bundles are minified. ErrTap de-minifies stack frames at inge
    export default { productionBrowserSourceMaps: true };
    ```
 
-2. **The maps are uploaded after the build.** The package ships `errtap-upload-sourcemaps`, which uploads every `.js.map` under `.next/static` and then deletes them so your source isn't served publicly:
+2. **The maps are uploaded after the build.** The package ships `errtap-upload-sourcemaps`, which uploads every `.js.map` under `.next/static` and then deletes them so your source isn't served publicly. It also uploads the maps under `.next/server` that contain your own code, and leaves those files in place because Next.js never serves them:
 
    ```json
    {
@@ -164,9 +164,13 @@ Production browser bundles are minified. ErrTap de-minifies stack frames at inge
    }
    ```
 
-   Pass a different build directory as the first argument if you changed `distDir`.
+   Pass a different build directory as the first argument if you changed `distDir`. Server frames are only matched in the default `.next` directory.
 
-3. **Events and maps share a release.** The uploader reads the release from `ERRTAP_RELEASE`, then `NEXT_PUBLIC_ERRTAP_RELEASE`, then `VERCEL_GIT_COMMIT_SHA`. Give the client `init` the same value.
+   Turbopack writes server maps by default. With `next build --webpack`, turn them on with `experimental: { serverSourceMaps: true }`.
+
+   Maps include your original source, now including server code. Keep secrets in environment variables, not in source.
+
+3. **Events and maps share a release.** The uploader reads the release from `ERRTAP_RELEASE`, then `NEXT_PUBLIC_ERRTAP_RELEASE`, then `VERCEL_GIT_COMMIT_SHA`. Give both the client and server `init` the same value.
 
 The uploader also reads `ERRTAP_DSN` or `NEXT_PUBLIC_ERRTAP_DSN` (to find the host), `ERRTAP_AUTH_TOKEN` (the upload token) and, for a bare-key DSN only, `ERRTAP_ENDPOINT`. If the token, DSN or release is missing, it still deletes the maps and logs that the upload was skipped, so source is never published by accident.
 
