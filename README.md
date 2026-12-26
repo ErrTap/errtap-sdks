@@ -4,13 +4,13 @@ Official SDKs for [ErrTap](https://www.errtap.com): error tracking, logs, Web Vi
 
 | Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |
-| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.2 | `npm install @errtap/browser@0.6.2` | [Browser](https://docs.errtap.com/platforms/browser) |
-| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.2 | `npm install @errtap/node@0.5.2` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
-| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.2 | `npm install @errtap/next@0.6.2` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
-| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.2 | `npm install @errtap/nestjs@0.5.2` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
-| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.4 | `npm install @errtap/react-native@0.5.4` | [React Native](https://docs.errtap.com/platforms/react-native) |
-| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.3 | `composer require errtap/laravel:0.4.3` | [Laravel](https://docs.errtap.com/platforms/laravel) |
-| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.1 | `dotnet add package ErrTap --version 0.3.1` | [.NET](https://docs.errtap.com/platforms/dotnet) |
+| [`@errtap/browser`](./sdk-js-browser) | Browser, any JS framework | 0.6.3 | `npm install @errtap/browser@0.6.3` | [Browser](https://docs.errtap.com/platforms/browser) |
+| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM); 20.19+ or 22.12+ from CommonJS | 0.5.3 | `npm install @errtap/node@0.5.3` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
+| [`@errtap/next`](./sdk-next) | Next.js 13+ (App Router) | 0.6.3 | `npm install @errtap/next@0.6.3` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
+| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.3 | `npm install @errtap/nestjs@0.5.3` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
+| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+, Expo | 0.5.5 | `npm install @errtap/react-native@0.5.5` | [React Native](https://docs.errtap.com/platforms/react-native) |
+| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.4 | `composer require errtap/laravel:0.4.4` | [Laravel](https://docs.errtap.com/platforms/laravel) |
+| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.2 | `dotnet add package ErrTap --version 0.3.2` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 
 The [React Native SDK](./sdk-react-native#install) supports URL DSNs on runtimes before 0.80 and validates the destination host and port. With [Laravel scrubbing](./sdk-laravel-php#install) enabled, the SDK redacts sensitive arrays and checks the output of `beforeSend` before sending events.
 
