@@ -12,15 +12,15 @@
 | @errtap/react-native | 0.5.4 | 0.5.5 | Preserve saved crashes during congestion and isolate legacy retry delays |
 | ErrTap (.NET) | 0.3.1 | 0.3.2 | Flush on host shutdown and preserve exceptions when formatting fails |
 
-## Patch prepared after that release
+## Patch released after that
 
-| Package | Published | Prepared | Changes |
+| Package | Previous | Published | Changes |
 |---|---|---|---|
 | @errtap/next | 0.6.3 | 0.6.4 | Store Turbopack source maps under their chunk name |
 
 ## 1. Verify and publish
 
-The seven releases above are complete; only `@errtap/next` 0.6.4 is pending. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck it. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
+All releases above are complete. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck it. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
 
 Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
