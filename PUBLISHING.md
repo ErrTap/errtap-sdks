@@ -61,6 +61,10 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## CLI release
 
+Verified [`@errtap/cli@0.1.0`](https://www.npmjs.com/package/@errtap/cli/v/0.1.0) on 26 December 2026. The published archive installs `@errtap/next@^0.7.0` for new Next.js integrations. Existing SDK dependencies are preserved.
+
+Pack with `npm pack -w @errtap/cli --json` and publish the tested archive with `npm publish ./errtap-cli-<version>.tgz --access public`. Verify the archive integrity against `npm view @errtap/cli@latest dist.integrity` and install it in a fresh consumer before updating `CLI_PACKAGE` and the installation page.
+
 Release `@errtap/cli` independently of the runtime SDK patch train. Apply the `SOURCEMAP` key migration, deploy the API with the credential checks and device pairing routes, then deploy the dashboard with `/cli`. Verify browser approval and denial before publishing. Run `npm run test:sdk`, then `npm pack -w @errtap/cli --dry-run` and test a real archive in a disposable app using the [CLI guide](./sdk-cli). Verify a stored, mapped event for the app release before promoting it. The CLI reports no runtime SDK identity and stays outside the dashboard runtime version catalog.
 
 The Next.js uploader shares map pairing code with the CLI. Run `node sdk/sync.mjs` after changing the Next.js map helpers and check that the CLI archive contains `src/link.mjs`.
