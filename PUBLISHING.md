@@ -61,6 +61,8 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## CLI release
 
+Verified [`@errtap/cli@0.2.0`](https://www.npmjs.com/package/@errtap/cli/v/0.2.0) on 26 December 2026. A clean registry install upgraded an existing Next.js app from `^0.6.4` to `^0.7.0` and reused its uploader. Repeat the upgrade and check for a clean diff before promoting a new CLI.
+
 Verified [`@errtap/cli@0.1.0`](https://www.npmjs.com/package/@errtap/cli/v/0.1.0) on 26 December 2026. The published archive installs `@errtap/next@^0.7.0` for new Next.js integrations. Existing SDK dependencies are preserved.
 
 Pack with `npm pack -w @errtap/cli --json` and publish the tested archive with `npm publish ./errtap-cli-<version>.tgz --access public`. Verify the archive integrity against `npm view @errtap/cli@latest dist.integrity` and install it in a fresh consumer before updating `CLI_PACKAGE` and the installation page.

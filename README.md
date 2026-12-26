@@ -20,6 +20,8 @@ Package source can be ahead of the registries while a release is being tested. T
 
 ## Set up an application
 
+Already connected? Run `npx @errtap/cli@latest upgrade --dry-run` to preview updates. For Next.js server maps, use `npx @errtap/cli@latest upgrade --sourcemaps`. [Upgrade guide](https://docs.errtap.com/cli#upgrade-an-existing-installation)
+
 The [ErrTap CLI](./sdk-cli) sets up Next.js, Vite, Node.js and Expo apps. It can check project credentials without sending events, upload source maps from CI and mark deployments. Run `npx @errtap/cli@latest init` in the app directory or follow the [pnpm, Yarn and Bun instructions](./sdk-cli#run-from-the-app-directory).
 
 ## What each SDK covers
