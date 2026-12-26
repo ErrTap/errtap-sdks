@@ -18,6 +18,10 @@ Already using a Sentry SDK? Point it at your ErrTap DSN. See [Sentry SDKs](https
 
 Package source can be ahead of the registries while a release is being tested. The versions above are published on npm, Packagist and NuGet. In **Project settings → SDK health**, compare versions reported by your applications with the registry releases. Maintainers can follow the [release runbook](PUBLISHING.md).
 
+## Set up an application
+
+The [ErrTap CLI](./sdk-cli) sets up Next.js, Vite, Node.js and Expo apps. It can check project credentials without sending events, upload source maps from CI and mark deployments. Run `npx @errtap/cli@latest init` in the app directory or follow the [pnpm, Yarn and Bun instructions](./sdk-cli#run-from-the-app-directory).
+
 ## What each SDK covers
 
 | | Browser | Node | Next | NestJS | React Native | Laravel | .NET |
