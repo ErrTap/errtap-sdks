@@ -8,7 +8,7 @@
 | @errtap/browser | 0.6.2 | 0.6.3 | Clear rejected feedback links and prioritize errors in the offline buffer |
 | @errtap/node | 0.5.2 | 0.5.3 | Reserve capacity for a fatal report under load |
 | @errtap/nestjs | 0.5.2 | 0.5.3 | Report the wrapper version separately and require Node SDK ^0.5.3 |
-| @errtap/next | 0.6.2 | 0.6.3 | Report the wrapper version separately and require Browser ^0.6.3 and Node SDK ^0.5.3 |
+| @errtap/next | 0.6.2 | 0.6.3 | Store Turbopack source maps under their chunk name, report the wrapper version separately and require Browser ^0.6.3 and Node SDK ^0.5.3 |
 | @errtap/react-native | 0.5.4 | 0.5.5 | Preserve saved crashes during congestion and isolate legacy retry delays |
 | ErrTap (.NET) | 0.3.1 | 0.3.2 | Flush on host shutdown and preserve exceptions when formatting fails |
 

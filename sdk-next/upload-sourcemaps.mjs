@@ -14,7 +14,7 @@
 // events tagged with a different release won't find these maps and stay minified.
 
 import { readdir, readFile, unlink } from 'node:fs/promises';
-import { join, basename } from 'node:path';
+import { join, basename, dirname } from 'node:path';
 import { resolveDsn } from '@errtap/node';
 
 const MAX_FILES = 50; // backend caps a batch at 50 files / 10MB body
@@ -40,12 +40,59 @@ export function planBatches(files, maxFiles = MAX_FILES, maxBytes = MAX_BYTES) {
   return batches;
 }
 
-async function walk(dir) {
+/**
+ * Pair every map with the chunk that uses it. Turbopack names a chunk and its map
+ * differently ("08p_.js" → "3pba.js.map"), and other build plugins can remove the
+ * sourceMappingURL, so fall back to the debug ID and then to a shared name.
+ * Files are { path, text }; returns { filename, map } keyed by the chunk's basename.
+ */
+export function linkMaps(chunks, maps) {
+  const byPath = new Map(maps.map((m) => [m.path, m]));
+  let byDebugId;
+  const used = new Set();
+  const linked = [];
+  for (const { path, text } of chunks) {
+    const tail = text.slice(-2000);
+    const last = (key) => [...tail.matchAll(new RegExp(`^//[#@] ${key}=(\\S+)`, 'gm'))].pop()?.[1];
+    const url = last('sourceMappingURL');
+    let map = url && byPath.get(join(dirname(path), decode(url.split(/[?#]/)[0])));
+    if (!map && last('debugId')) {
+      byDebugId ??= new Map(maps.map((m) => [debugIdOf(m.text), m]));
+      map = byDebugId.get(last('debugId'));
+    }
+    map ||= byPath.get(`${path}.map`);
+    if (!map) continue;
+    used.add(map);
+    linked.push({ filename: basename(path), map: map.text });
+  }
+  // A map no chunk claims keeps its own name, as before.
+  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), map: m.text });
+  return linked;
+}
+
+function decode(url) {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
+function debugIdOf(text) {
+  try {
+    const map = JSON.parse(text);
+    return map.debugId || map.debug_id;
+  } catch {
+    return undefined; // the server reports an invalid map
+  }
+}
+
+async function walk(dir, ext) {
   const found = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const p = join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...(await walk(p)));
-    else if (entry.name.endsWith('.js.map')) found.push(p);
+    if (entry.isDirectory()) found.push(...(await walk(p, ext)));
+    else if (entry.name.endsWith(ext)) found.push(p);
   }
   return found;
 }
@@ -63,7 +110,7 @@ async function main() {
   const nextDir = arg && !arg.startsWith('-') ? arg : '.next';
 
   const staticDir = join(nextDir, 'static');
-  const mapPaths = await walk(staticDir).catch(() => []);
+  const mapPaths = await walk(staticDir, '.js.map').catch(() => []);
   if (!mapPaths.length) {
     console.warn(`[errtap] no .js.map files under ${staticDir} — is productionBrowserSourceMaps enabled?`);
     return;
@@ -91,14 +138,9 @@ async function main() {
   }
   const uploadUrl = new URL('/ingest/sourcemaps', resolved.endpoint).toString();
 
-  const files = await Promise.all(
-    mapPaths.map(async (p) => ({
-      path: p,
-      // Store under the .js basename — that's the key symbolication looks maps up by.
-      filename: basename(p).replace(/\.map$/, ''),
-      map: await readFile(p, 'utf8'),
-    })),
-  );
+  const read = (paths) => Promise.all(paths.map(async (path) => ({ path, text: await readFile(path, 'utf8') })));
+  // Stored under the chunk's basename: that is the name a stack frame reports.
+  const files = linkMaps(await read(await walk(staticDir, '.js')), await read(mapPaths));
 
   let uploaded = 0;
   for (const batch of planBatches(files)) {
@@ -112,7 +154,7 @@ async function main() {
   }
 
   // Remove the maps from the build output so source isn't publicly served.
-  await Promise.all(files.map((f) => unlink(f.path).catch(() => {})));
+  await Promise.all(mapPaths.map((p) => unlink(p).catch(() => {})));
   console.log(`[errtap] uploaded ${uploaded} sourcemaps for release "${release}" and removed them from the build.`);
 }
 
@@ -134,8 +176,25 @@ function selftest() {
   const solo = planBatches([mk('big.js', 9000)], 50, MAX_BYTES);
   assert(solo.length === 1 && solo[0].length === 1, 'oversize solo');
 
-  // filename key = .js basename, not .js.map
-  assert(basename('/x/static/chunks/foo-abc123.js.map').replace(/\.map$/, '') === 'foo-abc123.js', 'filename key');
+  // the stored name is the chunk's, however the build links it to its map
+  const names = linkMaps(
+    [
+      { path: 's/url.js', text: 'x\n//# debugId=other\n//# sourceMappingURL=%5Bm%5D1.js.map' },
+      { path: 's/debug.js', text: 'x\n\n//# debugId=d-2\n' },
+      { path: 's/same.js', text: 'x' },
+      { path: 's/none.js', text: 'x' },
+    ],
+    [
+      { path: 's/[m]1.js.map', text: '{"n":1}' },
+      { path: 's/m2.js.map', text: '{"debugId":"d-2"}' },
+      { path: 's/same.js.map', text: '{"n":3}' },
+      { path: 's/alone.js.map', text: '{"n":4}' },
+    ],
+  ).map((f) => `${f.filename} ${f.map}`);
+  assert(
+    names.join('|') === 'url.js {"n":1}|debug.js {"debugId":"d-2"}|same.js {"n":3}|alone.js {"n":4}',
+    `chunk to map links: ${names.join('|')}`,
+  );
 
   console.log('selftest ok');
 }
