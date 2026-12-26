@@ -9,6 +9,8 @@ return [
     'endpoint' => env('ERRTAP_ENDPOINT'),
     'environment' => env('ERRTAP_ENV', env('APP_ENV', 'production')),
     'release' => env('ERRTAP_RELEASE'),
+    'repository' => env('ERRTAP_REPOSITORY'),
+    'source_prefix' => env('ERRTAP_SOURCE_PREFIX'),
     // Optional shared cache (e.g. redis). Leave empty for process-local cooldown.
     'cooldown_cache_store' => env('ERRTAP_COOLDOWN_CACHE_STORE'),
     'retry_after_max_seconds' => (int) env('ERRTAP_RETRY_AFTER_MAX_SECONDS', 3600),

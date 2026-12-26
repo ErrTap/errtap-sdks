@@ -14,7 +14,7 @@ import (
 )
 
 // Version is the SDK version included in each event.
-const Version = "0.1.0"
+const Version = "0.2.0"
 const sdkName = "github.com/ErrTap/errtap-sdks/sdk-go"
 
 // Fields is a set of JSON-compatible values.
@@ -22,12 +22,15 @@ type Fields map[string]any
 
 // Options configures a Client. Treat configuration maps as immutable after New.
 type Options struct {
-	DSN         string
-	Endpoint    string // Optional full error endpoint. Required for bare keys.
-	Environment string // Defaults to production.
-	Release     string
-	Tags        Fields
-	Transport   http.RoundTripper
+	DSN          string
+	Endpoint     string // Optional full error endpoint. Required for bare keys.
+	Environment  string // Defaults to production.
+	Release      string
+	Repository   string // Optional owner/repository on GitHub. Set Release to a commit SHA.
+	SourceRoot   string // Build directory or module prefix to strip from source paths.
+	SourcePrefix string // Optional repository subdirectory for monorepos.
+	Tags         Fields
+	Transport    http.RoundTripper
 	// BeforeSend runs synchronously and may edit or discard an event.
 	// Return true to send. It must be concurrency-safe and must not call Client methods.
 	BeforeSend func(*Event) bool
@@ -91,7 +94,7 @@ func (c *Client) CaptureError(ctx context.Context, err error) {
 	if message == "" {
 		message = kind
 	}
-	c.submit(ctx, &c.errors, Event{Type: kind, Message: message, Level: "error", Stacktrace: stack()})
+	c.submit(ctx, &c.errors, Event{Type: kind, Message: message, Level: "error", Stacktrace: c.stack()})
 }
 
 // CaptureMessage creates an issue without a stack trace.
@@ -108,20 +111,47 @@ func (c *Client) Recover(ctx context.Context) {
 			if message == "" {
 				message = "panic"
 			}
-			c.submit(ctx, &c.errors, Event{Type: "panic", Message: message, Level: "fatal", Stacktrace: stack()})
+			c.submit(ctx, &c.errors, Event{Type: "panic", Message: message, Level: "fatal", Stacktrace: c.stack()})
 		}
 		panic(v)
 	}
 }
 
-// Middleware reports escaping panics and adds method, path and correlation
-// IDs to reports sent with r.Context(). It does not read headers or bodies.
+// WithRoute attaches a registered path template for a custom router. Never
+// pass request URLs, interpolated paths or user-supplied handler names.
+func WithRoute(ctx context.Context, method, template, handler string) context.Context {
+	fields := Fields{}
+	if strings.HasPrefix(template, "/") && !strings.ContainsAny(template, "?#\r\n") {
+		fields["route"] = clip(template, 512)
+	}
+	if handler != "" {
+		fields["handler"] = clip(handler, 256)
+	}
+	return WithScope(ctx, Scope{Tags: Fields{"method": clip(method, 16)}, Context: fields})
+}
+
+// WithJob attaches static worker labels, never job arguments or payloads.
+func WithJob(ctx context.Context, job, queue string) context.Context {
+	return WithScope(ctx, Scope{Context: Fields{"job": clip(job, 256), "queue": clip(queue, 128)}})
+}
+
+// Middleware records registered ServeMux patterns, never concrete paths.
+// For other routers call WithRoute after matching the request.
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	if !c.Enabled() {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := WithScope(r.Context(), Scope{URL: r.URL.EscapedPath(), Tags: Fields{"method": r.Method}})
+		var pattern string
+		if mux, ok := next.(*http.ServeMux); ok && r.Method != http.MethodConnect {
+			_, pattern = mux.Handler(r)
+			// Patterns can include a method and host. Drop those. Skip
+			// CONNECT above because redirect targets can contain path values.
+			if i := strings.IndexByte(pattern, '/'); i >= 0 {
+				pattern = pattern[i:]
+			}
+		}
+		ctx := WithRoute(r.Context(), r.Method, pattern, "")
 		s := ctx.Value(scopeKey{}).(Scope)
 		for _, key := range []string{"requestId", "traceId"} {
 			if s.Context[key] == nil {
@@ -172,16 +202,21 @@ func (c *Client) RecordSpan(ctx context.Context, operation, name string, elapsed
 	c.Log(ctx, slog.LevelInfo, "errtap.span", fields)
 }
 
-func stack() string {
+func (c *Client) stack() string {
 	var pcs [64]uintptr
 	n := runtime.Callers(3, pcs[:])
 	frames := runtime.CallersFrames(pcs[:n])
+	root := strings.TrimRight(strings.ReplaceAll(c.opts.SourceRoot, "\\", "/"), "/")
 	var b strings.Builder
 	for {
 		f, more := frames.Next()
 		if f.Function != "runtime.gopanic" {
 			// The backend groups the first five "at" frames without line numbers.
-			fmt.Fprintf(&b, "at %s (%s:%d)\n", f.Function, f.File, f.Line)
+			file := strings.ReplaceAll(f.File, "\\", "/")
+			if root != "" {
+				file = strings.TrimPrefix(file, root+"/")
+			}
+			fmt.Fprintf(&b, "at %s (%s:%d)\n", f.Function, file, f.Line)
 		}
 		if !more {
 			break

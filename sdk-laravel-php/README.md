@@ -2,7 +2,7 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. No Composer dependencies.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.4.4)
+- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.5.0)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
@@ -24,6 +24,12 @@ ERRTAP_RELEASE=1.4.3   # optional, used for release health and regression detect
 ```
 
 Copy the DSN from **Project settings → Client keys**.
+
+## Where this happened
+
+From v0.5.0, `captureException` starts with the exception file and line, followed by callers. The stack omits argument values. The service provider supplies the matched method, route template and controller action for HTTP requests, and associates failed queue jobs with their exception, even with queue monitoring disabled. No additional reporting hook is needed if your existing handler already calls `captureException`.
+
+Set `ERRTAP_REPOSITORY=owner/repository` and `ERRTAP_RELEASE` to a full commit SHA for GitHub links. Use `ERRTAP_SOURCE_PREFIX` for a repository subdirectory. Refresh cached configuration and restart workers after changes. If you replace the default context callback, call `ErrTap::routeContext(request())` inside your HTTP callback to keep the route fields. A custom filter must preserve the corresponding context keys.
 
 ## Quick start
 

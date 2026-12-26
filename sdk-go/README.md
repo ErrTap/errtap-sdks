@@ -2,7 +2,7 @@
 
 Report errors, panics, structured logs and operation timings from Go 1.22+ services and workers. The SDK uses only the standard library.
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.1.0)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.2.0)
 - [Go integration guide](https://docs.errtap.com/platforms/go)
 
 ## Install
@@ -81,9 +81,25 @@ mux.HandleFunc("GET /orders/{id}", func(w http.ResponseWriter, r *http.Request) 
 server := &http.Server{Addr: ":8080", Handler: client.Middleware(mux)}
 ```
 
-Middleware adds the method, escaped path, request ID and trace ID. It skips query strings, headers and bodies. A span uses one log and inherits the trace ID. Use stable operation names without SQL, personal data or record IDs.
+Starting in v0.2.0, wrap a `*http.ServeMux` directly to capture a registered template such as `GET /orders/{id}`. Middleware no longer copies request paths. It adds the method, request ID and trace ID even if there is no match. It skips query strings, headers and bodies. A span uses one log and inherits the trace ID. Use stable operation names without SQL, personal data or record IDs.
 
 Escaping panics are reported and rethrown with their original value. Place existing recovery middleware outside ErrTap. The SDK ignores `http.ErrAbortHandler`. In a separate goroutine, use `defer client.Recover(ctx)` directly inside that goroutine. To drain a short-lived process during panic unwinding, register a deferred flush **before** the deferred recovery. An immediate process exit can lose pending events.
+
+## Where this happened
+
+For other routers, pass the matched template and a stable handler name in the context you use to capture the error. Use static class or task names for jobs.
+
+```go
+ctx := errtap.WithRoute(r.Context(), r.Method, "/orders/{id}", "loadOrder")
+client.CaptureError(ctx, err)
+
+jobCtx := errtap.WithJob(context.Background(), "SendReceipt", "emails")
+client.CaptureError(jobCtx, jobErr)
+```
+
+For a custom router panic, defer `client.Recover(ctx)` with that scoped context inside the handler and use only one reporting recovery layer. Capture returned errors close to the failed call. Go errors generally lack their own stack.
+
+For GitHub links set `Options.Repository` to `owner/repository` and `Release` to the full commit SHA. Set `SourceRoot` to the build directory (or module path for a trimmed build) so frames are repository-relative. If the module is in a subdirectory, set `SourcePrefix` to that directory, for example `services/api`.
 
 ## Context and privacy
 

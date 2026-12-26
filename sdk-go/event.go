@@ -110,6 +110,14 @@ func (c *Client) prepare(ctx context.Context, e *Event, log bool) []byte {
 	s, _ := ctx.Value(scopeKey{}).(Scope)
 	s.Tags = merge(c.opts.Tags, s.Tags)
 	s.Context = merge(s.Context, e.Context)
+	if !log {
+		if c.opts.Repository != "" {
+			s.Context["repository"] = c.opts.Repository
+		}
+		if c.opts.SourcePrefix != "" {
+			s.Context["sourcePrefix"] = c.opts.SourcePrefix
+		}
+	}
 	e.Scope = s
 	e.Environment, e.Release = c.opts.Environment, c.opts.Release
 	e.normalize(log)

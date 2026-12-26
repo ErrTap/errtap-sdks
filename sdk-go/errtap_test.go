@@ -93,17 +93,19 @@ func TestMiddleware(t *testing.T) {
 	dsn, events := receiver(t)
 	c := New(Options{DSN: dsn})
 	original := errors.New("panic in handler")
-	h := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /items/{id}", func(w http.ResponseWriter, r *http.Request) {
 		c.RecordSpan(r.Context(), "db.query", "load items", 1500*time.Microsecond, true)
 		panic(original)
-	}))
+	})
+	h := c.Middleware(mux)
 	func() {
 		defer func() {
 			if recover() != original {
 				t.Fatal("panic changed")
 			}
 		}()
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/items?secret=1", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/items/private?secret=1", nil))
 	}()
 	flush(t, c)
 	if len(events) != 2 {
@@ -113,7 +115,7 @@ func TestMiddleware(t *testing.T) {
 	if a.Kind == "log" {
 		a, b = b, a
 	}
-	if a.Level != "fatal" || a.URL != "/items" || a.Tags["method"] != "GET" || a.Message != original.Error() ||
+	if a.Level != "fatal" || a.URL != "" || a.Context["route"] != "/items/{id}" || b.Context["route"] != "/items/{id}" || a.Tags["method"] != "GET" || a.Message != original.Error() ||
 		!strings.HasPrefix(a.Stacktrace, "at "+sdkName+".TestMiddleware.func1") {
 		t.Errorf("unexpected panic %+v", a)
 	}
@@ -176,5 +178,42 @@ func TestLimitsAndFiltering(t *testing.T) {
 	e := <-events
 	if utf8.RuneCountInString(e.Message) != 2000 || e.Context["sdkName"] != sdkName || e.Context["large"] != nil || e.User != nil || e.Environment != "production" {
 		t.Error(e)
+	}
+}
+
+func TestLocation(t *testing.T) {
+	dsn, events := receiver(t)
+	c := New(Options{DSN: dsn, Repository: "example/store", SourcePrefix: "services/api"})
+	h := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c.CaptureError(r.Context(), errors.New("unmatched"))
+		ctx := WithRoute(r.Context(), "POST", "/orders/{id}", "submitOrder")
+		c.CaptureError(ctx, errors.New("matched"))
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/orders/private?key=hidden", nil))
+	c.CaptureError(WithJob(context.Background(), "SendReceipt", "emails"), errors.New("worker"))
+	flush(t, c)
+	if len(events) != 3 {
+		t.Fatal(c.Stats())
+	}
+	for range 3 {
+		e := <-events
+		raw, _ := json.Marshal(e)
+		if strings.Contains(string(raw), "private?") || strings.Contains(string(raw), "/orders/private") || strings.Contains(string(raw), "hidden") || e.Context["repository"] != "example/store" || e.Context["sourcePrefix"] != "services/api" {
+			t.Fatal(string(raw))
+		}
+		switch e.Message {
+		case "unmatched":
+			if e.Context["route"] != nil || e.URL != "" {
+				t.Fatal(e)
+			}
+		case "matched":
+			if e.Context["route"] != "/orders/{id}" || e.Context["handler"] != "submitOrder" || e.Tags["method"] != "POST" {
+				t.Fatal(e)
+			}
+		case "worker":
+			if e.Context["job"] != "SendReceipt" || e.Context["queue"] != "emails" || e.Context["route"] != nil {
+				t.Fatal(e)
+			}
+		}
 	}
 }

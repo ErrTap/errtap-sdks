@@ -15,7 +15,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.4.4';
+    public const VERSION = '0.5.0';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -379,6 +379,7 @@ class ErrTap
 
     public static function init(array $options): void
     {
+        self::$jobs = null;
         self::$queryCounts = [];
         self::$outbox = [];
         self::$deferredWindows = [];
@@ -439,16 +440,79 @@ class ErrTap
         return is_array($decoded) ? $decoded : null;
     }
 
+    /** Only use the matched route definition, never request paths or parameter values. */
+    public static function routeContext(object $request): array
+    {
+        $route = $request->route();
+        if (!$route) return [];
+        $method = $request->method();
+        $handler = $route->getActionName();
+        return array_filter([
+            'method' => preg_match('/^[A-Z]{1,16}$/D', $method) ? $method : null,
+            'route' => mb_substr('/' . ltrim($route->uri(), '/'), 0, 512),
+            'handler' => is_string($handler) && $handler !== 'Closure' ? mb_substr($handler, 0, 256) : null,
+        ]);
+    }
+
+    /** Queue exceptions are reported after the job has unwound. Key by exception
+     * so the next job cannot inherit a previous job's metadata. */
+    private static ?\WeakMap $jobs = null;
+
+    public static function rememberJobException(object $event): void
+    {
+        try {
+            $job = method_exists($event->job, 'resolveQueuedJobClass')
+                ? $event->job->resolveQueuedJobClass() : $event->job->resolveName();
+            $queue = $event->job->getQueue();
+            self::$jobs ??= new \WeakMap();
+            self::$jobs[$event->exception] = array_filter([
+                'job' => is_string($job) && preg_match('~^[A-Za-z_][A-Za-z0-9_\\\\]{0,255}$~D', $job) ? $job : null,
+                'queue' => is_string($queue) && preg_match('~^[A-Za-z0-9_.:-]{1,128}$~D', $queue) ? $queue : null,
+            ]);
+        } catch (Throwable $ignored) {
+        }
+    }
+
+    /** Pair each location with its enclosing function. PHP's trace starts at
+     * the caller, and its string representation can include argument values. */
+    private static function exceptionStack(Throwable $e): string
+    {
+        $root = rtrim(str_replace('\\', '/', (string) (self::$cfg['sourceRoot'] ?? '')), '/');
+        $file = $e->getFile();
+        $line = $e->getLine();
+        $rows = [];
+        $frames = array_slice($e->getTrace(), 0, 100);
+        $frames[] = [];
+        foreach ($frames as $frame) {
+            if ($file && $line) {
+                $path = str_replace('\\', '/', $file);
+                if ($root !== '') {
+                    $path = str_starts_with($path, $root . '/') ? substr($path, strlen($root) + 1) : basename($path);
+                }
+                $name = ($frame['class'] ?? '') . ($frame['type'] ?? '') . ($frame['function'] ?? '');
+                if (!preg_match('~^[a-zA-Z0-9_\\\\:>{}-]{1,256}$~D', $name)) $name = '';
+                $rows[] = '    at ' . ($name ? "$name ($path:$line)" : "$path:$line");
+            }
+            $file = $frame['file'] ?? null;
+            $line = $frame['line'] ?? null;
+        }
+        return implode("\n", $rows);
+    }
+
     /**
      * @param array $extra merged into the event payload; `fingerprint` overrides
      *                     server-side grouping, `tags`/`context` attach metadata
      */
     public static function captureException(Throwable $e, array $extra = []): void
     {
+        if (!self::enabled()) return;
+        if (isset(self::$jobs[$e])) {
+            $extra['context'] = (array) ($extra['context'] ?? []) + self::$jobs[$e];
+        }
         self::sendError(array_merge([
             'message' => $e->getMessage() ?: get_class($e),
             'type' => (new \ReflectionClass($e))->getShortName(),
-            'stacktrace' => $e->getTraceAsString(),
+            'stacktrace' => self::exceptionStack($e),
         ], $extra));
     }
 
@@ -577,6 +641,9 @@ class ErrTap
         }
 
         $markers = ['php' => PHP_VERSION, 'sdk' => 'laravel'];
+        foreach (['repository', 'sourcePrefix'] as $key) {
+            if (!empty($cfg[$key])) $markers[$key] = $cfg[$key];
+        }
         // Per-event keys win; the SDK markers and configured tags survive a caller's own.
         $tags = $payload['tags'] ?? $cfg['tags'] ?? null;
         if (is_array($payload['tags'] ?? null)) {

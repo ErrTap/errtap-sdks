@@ -106,4 +106,36 @@ ErrTap::beforeSend(static function (array $event): array {
 ErrTap::info('scrubbing off');
 [$event] = sent();
 check($event['context']['token'] === 'opt-in-test', 'scrubbing remains opt-in');
+function checkoutFailure(string $private): Throwable
+{
+    return new RuntimeException('failed');
+}
+
+ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'sourceRoot' => dirname(__DIR__), 'repository' => 'example/store']);
+$failure = checkoutFailure('PRIVATE_ARGUMENT');
+$request = new class {
+    public function route() { return $this; }
+    public function method() { return 'POST'; }
+    public function uri() { return 'orders/{order}'; }
+    public function getActionName() { return 'App\\OrderController@store'; }
+    public function fullUrl() { throw new RuntimeException('should never read a URL'); }
+};
+ErrTap::getContextUsing(fn () => ErrTap::routeContext($request));
+ErrTap::captureException($failure);
+[$event] = sent();
+check(str_starts_with($event['stacktrace'], '    at checkoutFailure (tests/check.php:'.$failure->getLine().')'), 'throw site comes first');
+check(!str_contains($event['stacktrace'], 'PRIVATE_ARGUMENT') && !str_contains($event['stacktrace'], __DIR__), 'no arguments or absolute source root');
+check($event['context']['handler'] === 'App\\OrderController@store' && $event['context']['method'] === 'POST' && $event['context']['route'] === '/orders/{order}', 'registered HTTP details only');
+check($event['context']['repository'] === 'example/store', 'repository survives capture');
+ErrTap::getContextUsing(null);
+$job = new class {
+    public function resolveQueuedJobClass() { return 'App\\Jobs\\SendReceipt'; }
+    public function getQueue() { return 'emails'; }
+};
+ErrTap::rememberJobException((object) ['job' => $job, 'exception' => $failure]);
+ErrTap::captureException($failure);
+ErrTap::captureException(new RuntimeException('unrelated'));
+[$one, $two] = sent();
+check($one['context']['job'] === 'App\\Jobs\\SendReceipt' && $one['context']['queue'] === 'emails', 'queue context');
+check(!isset($two['context']['job']) && !isset($two['context']['queue']), 'no stale job metadata');
 echo "ok\n";

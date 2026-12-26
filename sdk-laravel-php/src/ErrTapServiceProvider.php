@@ -50,6 +50,9 @@ class ErrTapServiceProvider extends ServiceProvider
             'dsn' => $dsn,
             'environment' => config('errtap.environment', 'production'),
             'release' => config('errtap.release'),
+            'sourceRoot' => base_path(),
+            'repository' => config('errtap.repository'),
+            'sourcePrefix' => config('errtap.source_prefix'),
             'retryAfterMaxSeconds' => (int) config('errtap.retry_after_max_seconds', 3600),
             'traceQueries' => (bool) config('errtap.trace_queries', false),
             'scrubSensitive' => (bool) config('errtap.scrub_sensitive', false),
@@ -61,7 +64,7 @@ class ErrTapServiceProvider extends ServiceProvider
                     $request->attributes->set('_errtap_trace', $scope['traceId'] ?? bin2hex(random_bytes(16)));
                 }
                 $scope['traceId'] = $request->attributes->get('_errtap_trace');
-                return $scope;
+                return $scope + ErrTap::routeContext($request);
             },
             'slowQueryMs' => (float) config('errtap.slow_query_ms', 500),
             'n1Threshold' => (int) config('errtap.n1_threshold', 10),
@@ -84,6 +87,10 @@ class ErrTapServiceProvider extends ServiceProvider
             };
         }
         ErrTap::init($opts);
+        $this->app['events']->listen(
+            [\Illuminate\Queue\Events\JobExceptionOccurred::class, \Illuminate\Queue\Events\JobFailed::class],
+            static fn ($event) => ErrTap::rememberJobException($event),
+        );
 
         if (config('errtap.trace_http', false)) {
             $this->app['events']->listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, static function ($event) {
