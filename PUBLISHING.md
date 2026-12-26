@@ -28,7 +28,7 @@
 
 The releases verified above are complete. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck it. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
 
-Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
+Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24 (24.9 or later, `nvm use`; other majors compress the archives differently and change the fingerprints), PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
 ```bash
 npm ci
