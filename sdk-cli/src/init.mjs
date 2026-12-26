@@ -6,7 +6,7 @@ import { configuration, destination, localEnv } from './connection.mjs';
 import { wizard, confirmPlan, pink } from './terminal.mjs';
 
 const targets = {
-  next: ['@errtap/next', '^0.6.4', 'NEXT_PUBLIC_'],
+  next: ['@errtap/next', '^0.7.0', 'NEXT_PUBLIC_'],
   vite: ['@errtap/browser', '^0.6.3', 'VITE_'],
   node: ['@errtap/node', '^0.5.3', ''],
   expo: ['@errtap/react-native', '^0.5.5', 'EXPO_PUBLIC_'],

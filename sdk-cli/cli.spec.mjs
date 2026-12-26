@@ -120,7 +120,7 @@ test("Next setup is repeatable, honors src and never writes a build secret", asy
   );
   assert.match(read("next.config.mjs"), /productionBrowserSourceMaps: true/);
   const pkg = JSON.parse(read("package.json"));
-  assert.ok(pkg.dependencies["@errtap/next"]);
+  assert.equal(pkg.dependencies["@errtap/next"], "^0.7.0");
   assert.equal(
     pkg.scripts.postbuild,
     "errtap sourcemaps upload .next --delete --platform next",
