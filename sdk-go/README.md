@@ -13,6 +13,16 @@ go get github.com/ErrTap/errtap-sdks/sdk-go
 
 The import path uses the public SDK mirror and the package name is `errtap`.
 
+## Upgrading from v0.1.0
+
+If a filter checks `event.URL`, switch it to `event.Context["route"]` for HTTP middleware reports. Starting with v0.2.0, the middleware captures the registered route template when available and omits the raw path. For example, to skip a registered health endpoint, set this option before calling `errtap.New`.
+
+```go
+options.BeforeSend = func(event *errtap.Event) bool {
+    return event.Context["route"] != "/health"
+}
+```
+
 ## Quick start
 
 Set `ERRTAP_DSN` to a DSN from **Project settings → Client keys**. Use a development or staging project for the example.

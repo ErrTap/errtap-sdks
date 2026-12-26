@@ -55,15 +55,15 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## 3. Update the dashboard and guides after publication
 
-1. Check the stable version on npm, Packagist or NuGet and verify a clean install outside the workspace. Check wrapper dependency ranges on the registry.
+1. Check the stable version on npm, Packagist, NuGet or the Go module proxy and verify a clean install outside the workspace. Check wrapper dependency ranges on the registry.
 2. In the application repository, update `backend/src/sdk-versions/published.ts` and the expected offline versions and commands in `sdk-versions.service.spec.ts`. Only include releases that consumers can install.
-3. Run `npm run docs:sdks` from the repository root. Review the generated guide and README changes, including any dependency notes and feature minimums. Update the changelog and this release record.
+3. Run `npm run docs:sdks` from the repository root. After every SDK update or publication, update the package README, `sdk/README.md` and the root `README.md`. Review the generated versions and commands, then update examples, dependency notes and feature minimums in the READMEs and guide. Update the changelog and this release record.
 4. Run `npm run verify:sdks`, `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
 5. Push the changes to main. Verify the app deployments and source mirrors, then compare Project settings → Install SDK and the published guides with the registries. The mirror workflows update source only. Documentation edits do not require republishing packages.
 
 ## Go module
 
-Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.1.0` on 26 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
+Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0` on 26 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
 
 After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
 
