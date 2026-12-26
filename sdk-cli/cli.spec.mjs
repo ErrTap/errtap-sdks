@@ -342,14 +342,21 @@ test('Commander supports explicit non-interactive setup and safe env replacement
 });
 
 test('wizard accepts the detected framework, allows an override and honors cancellation', async () => {
-  const { wizard, confirmPlan } = await import('./src/terminal.mjs');
-  const answers = ['', 'n', 'n', 'y', 'n'];
+  const { wizard, confirmPlan } = await import('./src/wizard.mjs');
+  let answers = ['vite', false, 'browser', false];
+  const next = async () => answers.shift();
+  const ui = { select: next, confirm: next, text: next };
   const opts = {};
-  await wizard(opts, 'vite', { scripts: { build: 'vite build' } }, {}, async () => answers.shift());
+  await wizard(opts, 'vite', { scripts: { build: 'vite build' } }, {}, ui);
   assert.deepEqual(opts, { platform: 'vite', sourcemaps: false, install: false, browser: true });
-  assert.equal(await confirmPlan(['package.json'], opts, async () => answers.shift()), false);
+  const plan = { changes: new Map([['a.js', 'new\n']]), originals: new Map([['a.js', 'old\n']]) };
+  answers = ['diff', 'cancel'];
+  assert.equal(await confirmPlan(plan, opts, ui), false);
+  answers = ['apply'];
+  assert.equal(await confirmPlan(plan, opts, ui), true);
+  answers = ['vite'];
   const override = { dsn, install: false };
-  await wizard(override, 'next', {}, {}, async () => '2');
+  await wizard(override, 'next', {}, {}, ui);
   assert.equal(override.platform, 'vite');
 });
 

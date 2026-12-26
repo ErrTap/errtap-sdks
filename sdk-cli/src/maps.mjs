@@ -2,6 +2,7 @@ import { lstat, open, readdir, readFile, unlink } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { connect } from './connection.mjs';
 import { linkMaps, serverFile } from './link.mjs';
+import { bar, bytes, dim, intro, item, outro, spin, step, table } from './terminal.mjs';
 
 async function walk(dir) {
   const found = [];
@@ -115,22 +116,37 @@ export function batches(files, release, limit = 10 * 1024 * 1024) {
 export async function uploadMaps(input, options, config) {
   const { release } = config;
   if (!release) throw new Error('Set ERRTAP_RELEASE to the release passed to SDK init().');
-  const { files, cleanup } = await collect(input, options);
+  intro('Source maps · ' + release);
+  const { files, cleanup } = await spin('Reading ' + input, () => collect(input, options));
   if (options.delete && !cleanup.length) throw new Error('--delete only applies to build directories with public maps.');
   const plan = batches(files, release);
+  const sized = files.map(f => [f.filename, Buffer.byteLength(f.map)]).sort((a, b) => b[1] - a[1]);
+  const total = bytes(sized.reduce((sum, [, size]) => sum + size, 0));
+  const count = files.length + (files.length === 1 ? ' map' : ' maps');
+  step(count + ' · ' + total);
+  const shown = options.dryRun ? sized : sized.slice(0, 5);
+  for (const row of table(shown.map(([name, size]) => [name, dim(bytes(size))]))) item('info', row);
+  if (shown.length < sized.length) item('info', dim(sized.length - shown.length + ' more'));
   if (options.dryRun) {
-    for (const file of files) console.log(file.filename);
-    console.log('Dry run for %s. %d maps, %d requests, %d to delete.', release, files.length, plan.length, options.delete ? cleanup.length : 0);
-    return;
+    return outro('Dry run for ' + release + '. ' + count + ', ' + plan.length + (plan.length === 1 ? ' request, ' : ' requests, ') + (options.delete ? cleanup.length : 0) + ' to delete.');
   }
-  const { project, upload } = await connect(config, true);
-  for (const batch of plan) {
-    const result = await upload('sourcemaps', { release, files: batch });
-    if (result?.uploaded !== batch.length) throw new Error('Incomplete upload receipt. Local maps retained.');
-  }
-  console.log('Uploaded %d %s for %s to project %d.', files.length, files.length === 1 ? 'map' : 'maps', release, project);
+  const started = Date.now();
+  const project = await spin('Uploading', async detail => {
+    const { project, upload } = await connect(config, true);
+    let done = 0;
+    for (const batch of plan) {
+      detail(bar(done, files.length));
+      const result = await upload('sourcemaps', { release, files: batch });
+      if (result?.uploaded !== batch.length) throw new Error('Incomplete upload receipt. Local maps retained.');
+      done += batch.length;
+    }
+    return project;
+  });
+  step('Uploaded');
+  item('ok', 'Uploaded ' + count + ' for ' + release + ' to project ' + project + dim('  ' + ((Date.now() - started) / 1000).toFixed(1) + 's'));
   if (options.delete) {
     for (const path of cleanup) await unlink(path);
-    console.log('Removed %d public %s.', cleanup.length, cleanup.length === 1 ? 'map' : 'maps');
+    item('ok', 'Removed ' + cleanup.length + ' public ' + (cleanup.length === 1 ? 'map' : 'maps') + ' from the build');
   }
+  outro('Traces for ' + release + ' now resolve to your source.');
 }

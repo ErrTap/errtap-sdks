@@ -1,20 +1,29 @@
 #!/usr/bin/env node
 import manifest from '../package.json' with { type: 'json' };
 import { managers } from './manager.mjs';
-import { heading } from './terminal.mjs';
+import { bold, dim, fail, helpHeading, interactive, pink, ui } from './terminal.mjs';
 
 if (process.argv.length === 3 && ['--version', '-V'].includes(process.argv[2])) {
   console.log(manifest.version);
   process.exit(0);
 }
 
-const { Command, Option } = await import('commander');
+const { Argument, Command, Option } = await import('commander');
 const program = new Command()
   .name('errtap').version(manifest.version)
   .description('Connect an app, upload source maps and mark deployments.')
-  .addHelpText('beforeAll', heading + '\n')
-  .showHelpAfterError()
-  .addHelpText('after', '\nStart with errtap init, or run errtap init --help for automation flags.');
+  .addHelpText('beforeAll', helpHeading)
+  .configureHelp({
+    styleTitle: bold,
+    styleCommandText: pink,
+    styleSubcommandTerm: pink,
+    styleOptionTerm: pink,
+    styleSubcommandDescription: dim,
+    styleOptionDescription: dim,
+  })
+  .configureOutput({ outputError: text => fail(new Error(text.replace(/^error: /, '').trim())) })
+  .showSuggestionAfterError()
+  .addHelpText('after', '\nRun errtap on its own for a guided menu, or errtap <command> --help for automation flags.');
 
 function setup(name, description) {
   return program.command(name).description(description)
@@ -34,42 +43,47 @@ function managerOptions(command) {
     .option('--no-install', 'leave installation to your package manager');
 }
 
+program.commandsGroup('Set up');
+managerOptions(setup('init', 'Set up an application with the guided wizard'))
+  .option('--entry <file>', 'import the SDK before this application entry')
+  .option('--dsn <url>', 'use a public project DSN')
+  .addOption(new Option('--browser', 'connect a project in your browser').conflicts('dsn'))
+  .action(async options => (await import('./init.mjs')).init({ ...options, home: fromHome }));
+
 managerOptions(program.command('upgrade').description('Upgrade existing ErrTap SDKs and preserve application code'))
   .option('--sourcemaps', 'configure Next.js server source maps and reuse existing uploads')
   .option('--no-sourcemaps', 'leave build settings and scripts unchanged')
   .option('--no-wizard', 'skip terminal questions')
   .option('--dry-run', 'look up SDK releases and preview changes without writing or installing')
-  .action(async options => (await import('./init.mjs')).init({ ...options, upgrade: true }));
-
-managerOptions(setup('init', 'Set up an application with the guided wizard'))
-  .option('--entry <file>', 'import the SDK before this application entry')
-  .option('--dsn <url>', 'use a public project DSN')
-  .addOption(new Option('--browser', 'connect a project in your browser').conflicts('dsn'))
-  .action(async options => (await import('./init.mjs')).init(options));
+  .action(async options => (await import('./init.mjs')).init({ ...options, upgrade: true, home: fromHome }));
 
 setup('login', 'Connect in the browser and update only local credentials')
   .action(async options => (await import('./init.mjs')).init({ ...options, login: true, browser: true }));
+
+program.command('logout').description('Forget the upload credential saved on this machine')
+  .option('--dsn <url>', 'project DSN (default ERRTAP_DSN)')
+  .action(async values => (await import('./checks.mjs')).logout(values));
+
+program.commandsGroup('Check');
+program.command('status').description('Show how this app is set up, without network requests')
+  .option('--json', 'print machine-readable output')
+  .action(async values => (await import('./checks.mjs')).status(values));
 
 function project(command) {
   return command.option('--dsn <url>', 'project DSN (default ERRTAP_DSN)')
     .option('--release <version>', 'match the release sent by your SDK');
 }
 
-project(program.command('doctor').description('Check credentials and optionally require maps for a release'))
-  .action(async values => {
-    const { configuration, connect } = await import('./connection.mjs');
-    const config = configuration({ ...values, useLocal: true });
-    const { release, token } = config;
-    const result = await connect(config, Boolean(values.release), true);
-    console.log('DSN verified for project %d. No events sent.', result.project);
-    console.log(token ? 'Upload token verified for the same project.' : 'Upload token absent. Only the DSN was checked.');
-    if (release && token) {
-      if (!Number.isSafeInteger(result.maps) || result.maps < 0) throw new Error('Missing map count in API response.');
-      console.log('%d %s stored for %s.', result.maps, result.maps === 1 ? 'map' : 'maps', release);
-      if (!result.maps && values.release) throw new Error('No maps found for the requested release.');
-    }
-  });
+project(program.command('doctor').description('Check the SDK, credentials and optionally maps for a release'))
+  .option('--json', 'print machine-readable output')
+  .action(async values => (await import('./checks.mjs')).doctor(values));
 
+project(program.command('test').description('Send one test error to confirm events arrive'))
+  .option('--environment <name>', 'environment for the test error', 'development')
+  .option('-y, --yes', 'send without asking')
+  .action(async values => (await import('./checks.mjs')).test(values, interactive ? ui : null));
+
+program.commandsGroup('Ship');
 project(program.command('sourcemaps').description('Manage source maps').command('upload <path>')
   .description('Upload a build directory or a single .map file')
   .option('--bundle <name>', 'runtime filename for a single map')
@@ -93,17 +107,35 @@ project(program.command('releases').description('Manage releases').command('depl
     const deploymentId = values.deploymentId || process.env.DEPLOYMENT_ID;
     if (!environment?.trim() || environment.length > 100 || !release) throw new Error('Specify --environment and --release.');
     if (deploymentId && !/^[A-Za-z0-9._:-]{1,160}$/.test(deploymentId)) throw new Error('Invalid deployment ID.');
-    const { project, upload } = await connect(config, true);
-    const result = await upload('release', { version: release, environment, deploymentId });
+    const { intro, item, outro, spin } = await import('./terminal.mjs');
+    intro('Deployment · ' + release);
+    const { project, result } = await spin('Recording deployment', async () => {
+      const { project, upload } = await connect(config, true);
+      return { project, result: await upload('release', { version: release, environment, deploymentId }) };
+    });
     if (result?.version !== release || result?.environment !== environment) throw new Error('Unexpected deployment receipt.');
-    console.log('Marked %s deployed to %s in project %d.', release, environment, project);
+    item('ok', 'Marked ' + release + ' deployed to ' + environment);
+    outro('Release health is tracking it in project ' + project + '.');
   });
 
-if (process.argv.length === 2) {
-  if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.CI) program.help();
-  process.argv.push('init');
+program.commandsGroup('Help').helpCommand('help [command]', 'Show help for a command');
+const pages = { dashboard: '', docs: 'https://docs.errtap.com' };
+program.command('open').description('Open the dashboard or documentation')
+  .addArgument(new Argument('[page]', 'page to open').choices(Object.keys(pages)).default('dashboard'))
+  .action(async page => {
+    const { dashboard, launch } = await import('./pair.mjs');
+    const url = pages[page] || dashboard().app;
+    console.log('Opening ' + url);
+    launch(url);
+  });
+
+let fromHome = false;
+async function main() {
+  if (process.argv.length === 2) {
+    if (!interactive) program.help();
+    fromHome = true;
+    process.argv.push(...await (await import('./home.mjs')).home());
+  }
+  await program.parseAsync();
 }
-program.parseAsync().catch(error => {
-  console.error('[errtap] %s', error.message);
-  process.exitCode = 1;
-});
+main().catch(error => { process.exitCode = fail(error); });

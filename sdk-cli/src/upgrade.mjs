@@ -1,22 +1,10 @@
 import { lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { parseExpression } from '@babel/parser';
-import { gt, lt, prerelease, valid } from 'semver';
-import { install, lockfiles } from './manager.mjs';
-import { askYes, confirmPlan, pink } from './terminal.mjs';
+import { diff, gt, lt, valid } from 'semver';
+import { install, latest, lockfiles } from './manager.mjs';
+import { dim, green, item, outro, spin, step, table, uninterrupted } from './terminal.mjs';
+import { confirmPlan } from './wizard.mjs';
 import { planServerMaps } from './next-upgrade.mjs';
-
-async function latest(name) {
-  try {
-    const response = await fetch('https://registry.npmjs.org/' + encodeURIComponent(name) + '/latest', {
-      redirect: 'error', signal: AbortSignal.timeout(10000),
-    });
-    if (response.ok) {
-      const data = await response.json();
-      if (data.name === name && typeof data.version === 'string' && valid(data.version) === data.version && !prerelease(data.version)) return data.version;
-    }
-  } catch { /* Fail before preparing or writing any changes. */ }
-  throw new Error('Could not verify the latest stable release of ' + name + ' on npm. No files changed.');
-}
 
 function read(path) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
@@ -56,7 +44,7 @@ function editManifest(source, pkg) {
   return source;
 }
 
-function apply(changes, originals, manager) {
+async function apply(changes, originals, manager) {
   for (const [path, data] of originals) {
     const current = read(path);
     if (data === null ? current !== null : !current?.equals(data)) throw new Error(path + ' changed during review. Retry the upgrade.');
@@ -71,7 +59,7 @@ function apply(changes, originals, manager) {
     if (manager) {
       if (!backup.has('package.json')) backup.set('package.json', originals.get('package.json'));
       for (const file of lockfiles(manager)) backup.set(file, read(file));
-      install(manager);
+      await install(manager);
     }
   } catch (error) {
     for (const [path, data] of backup) {
@@ -84,7 +72,7 @@ function apply(changes, originals, manager) {
   }
 }
 
-export async function upgrade({ options, pkg, manifest, existing, ask }) {
+export async function upgrade({ options, pkg, manifest, existing, ui }) {
   const originals = new Map([['package.json', Buffer.from(manifest)]]);
   const changes = new Map();
   const snapshot = path => {
@@ -103,35 +91,53 @@ export async function upgrade({ options, pkg, manifest, existing, ask }) {
     }
     return { name, group: groups[0], old, prefix: match[1], version: match[2] };
   });
-  const versions = await Promise.all(existing.map(latest));
-  console.log(pink('  01') + '  SDK releases · ' + options.packageManager);
-  for (const [index, { name, group, old, prefix, version }] of packages.entries()) {
+  const versions = await spin('Checking npm for SDK releases', () => Promise.all(existing.map(latest)));
+  step('SDK releases');
+  const rows = packages.map(({ name, group, old, prefix, version }, index) => {
     const target = versions[index];
     if (gt(version, target)) throw new Error('Refusing to downgrade ' + name + '. No files changed.');
     if (name === '@errtap/next' && lt(target, '0.7.0')) throw new Error('Server maps require @errtap/next 0.7.0 or later.');
     group[name] = prefix + target;
-    console.log('      ' + name + '  ' + old + (old === group[name] ? ' (current)' : ' → ' + group[name]));
-  }
-  if (next) {
-    console.log('Next.js 0.7+ uploads available server maps with the SDK uploader. Maps can include original server source.');
-    if (ask && options.sourcemaps === undefined) {
-      options.sourcemaps = await askYes(ask)('Check and configure Next.js server map uploads?', true);
+    return old === group[name] ? [name, old, dim('current')] : [name, old + ' → ' + green(group[name]), dim(diff(version, target))];
+  });
+  table(rows).forEach((row, i) => item(packages[i].old === packages[i].group[packages[i].name] ? 'ok' : 'edit', row));
+
+  if (next && options.sourcemaps !== false) await planMaps();
+  async function planMaps() {
+    if (!ui && !options.sourcemaps) return item('info', 'Build settings unchanged. Use upgrade --sourcemaps to check server map setup.');
+    // Plan on copies first, so a question is only asked when there is something to decide.
+    const draft = structuredClone(pkg), edits = new Map();
+    let notes;
+    try {
+      notes = planServerMaps(draft, options.packageManager, snapshot, edits);
+    } catch (error) {
+      if (options.sourcemaps || !error.manual) throw error;
+      step('Source maps');
+      item('warn', error.manual + ' Leaving your build settings as they are.');
+      return item('info', dim('Upload once after next build with errtap-upload-sourcemaps, unless CI already does.'));
     }
-    if (options.sourcemaps) planServerMaps(pkg, options.packageManager, snapshot, changes);
-    else console.log('Build settings unchanged. Use upgrade --sourcemaps to check server map setup.');
+    step('Source maps');
+    for (const [mark, text] of notes) item(mark, text);
+    const edited = edits.size || JSON.stringify(draft.scripts) !== JSON.stringify(pkg.scripts);
+    if (!edited) return;
+    if (options.sourcemaps === undefined &&
+        !await ui.confirm('Add server source map uploads?', true, 'Server traces then show your original code. Maps can include server source.')) return;
+    if (draft.scripts) pkg.scripts = draft.scripts;
+    for (const [path, text] of edits) changes.set(path, text);
   }
+
   const updated = editManifest(manifest, pkg);
   if (updated !== manifest) changes.set('package.json', updated);
-  if (!changes.size && !options.install) return console.log('No changes needed.');
-  if (options.install === undefined) options.install = ask ? await askYes(ask)('Install dependencies with ' + options.packageManager + '?', true) : true;
-  if (ask && !await confirmPlan([...changes.keys()], options, ask)) return console.log('Cancelled. No files changed.');
-  if (options.dryRun) {
-    for (const path of changes.keys()) console.log('Would update %s', path);
-    if (options.install) console.log('Would run %s install', options.packageManager);
-    return;
+  if (!changes.size && !options.install) return outro('No changes needed. Everything is up to date.');
+  if (options.install === undefined) {
+    options.install = ui ? await ui.confirm('Install dependencies with ' + options.packageManager + '?', true, 'Package lifecycle scripts stay disabled.') : true;
   }
-  apply(changes, originals, options.install && options.packageManager);
-  const result = changes.size ? 'Updated ' + [...changes.keys()].join(', ') : 'Installed dependencies';
-  console.log(pink('✓') + ' ' + result + '. Instrumentation and environment files preserved.');
-  if (!options.install) console.log('Run %s install to update dependencies and the lockfile.', options.packageManager);
+  if (!await confirmPlan({ changes, originals }, options, ui)) return outro('Cancelled. No files changed.');
+  if (options.dryRun) return outro('Dry run. No files changed.');
+  step('Applying');
+  await uninterrupted(() => apply(changes, originals, options.install && options.packageManager));
+  item('ok', changes.size ? 'Updated ' + [...changes.keys()].join(', ') : 'Installed dependencies');
+  item('ok', 'Instrumentation and environment files preserved');
+  outro(options.install ? 'Upgrade complete. Rebuild and deploy to start using it.'
+    : 'Run ' + options.packageManager + ' install to update dependencies and the lockfile.');
 }

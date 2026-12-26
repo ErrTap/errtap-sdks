@@ -1,10 +1,11 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import cli from '../package.json' with { type: 'json' };
-import { detectManager, install } from './manager.mjs';
+import { detectManager, install, launcher } from './manager.mjs';
 import { dirname, relative, resolve, sep } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { configuration, destination, localEnv } from './connection.mjs';
-import { wizard, confirmPlan, pink, heading, askYes } from './terminal.mjs';
+import { detectPlatform, labels, runtimeSDKs } from './project.mjs';
+import { bold, interactive, intro, item, outro, problem, step, ui as terminal, uninterrupted } from './terminal.mjs';
+import { confirmPlan, wizard } from './wizard.mjs';
 
 const targets = {
   next: ['@errtap/next', '^0.7.0', 'NEXT_PUBLIC_'],
@@ -12,8 +13,6 @@ const targets = {
   node: ['@errtap/node', '^0.5.3', ''],
   expo: ['@errtap/react-native', '^0.5.5', 'EXPO_PUBLIC_'],
 };
-
-const runtimeSDKs = [...Object.values(targets).map(([sdk]) => sdk), '@errtap/nestjs'];
 
 const client = `import { init } from '@errtap/next/client';
 
@@ -65,43 +64,31 @@ function read(path) {
 }
 
 export async function init(options) {
-  const interactive = options.wizard !== false && process.stdin.isTTY && process.stdout.isTTY && !process.env.CI;
-  const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
-  try {
-    await setup(options, rl && (prompt => rl.question(prompt)));
-  } finally {
-    rl?.close();
-  }
-}
-
-async function setup(options, ask) {
+  const ui = interactive && options.wizard !== false ? terminal : null;
   const manifest = read('package.json');
-  if (!manifest) throw new Error('Run this command in the app directory containing package.json.');
+  if (!manifest) throw problem('Run this command in the app directory containing package.json.', 'You are in ' + process.cwd());
   const pkg = JSON.parse(manifest);
   if (!options.login) options.packageManager ??= detectManager(pkg);
   const before = JSON.stringify(pkg);
+  const app = pkg.name || 'this app';
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   const existing = runtimeSDKs.filter(name => Object.hasOwn(deps, name));
   const addingPlatform = options.platform && !existing.includes(targets[options.platform][0]);
   const fresh = options.login || options.browser || options.dsn || options.entry || options.replace || addingPlatform;
   if (options.upgrade || (existing.length && !fresh)) {
-    if (!existing.length) throw new Error('No direct ErrTap SDK dependency found. Use errtap init for a new app.');
-    if (ask) console.log(heading + '\n');
-    console.log('Detected ' + existing.join(', ') + ' in package.json.');
-    if (!options.upgrade && !ask) {
-      console.log('Existing installation preserved. Run errtap upgrade --dry-run to review SDK updates.');
-      return;
-    }
-    if (!options.upgrade && !await askYes(ask)('Upgrade existing SDKs and keep your instrumentation?', true)) {
-      return console.log('Cancelled. No files changed.');
+    if (!existing.length) throw problem('No direct ErrTap SDK dependency found.', 'Use errtap init for a new app.');
+    intro(options.upgrade ? 'Upgrade ' + app : 'Welcome back to ' + app, !options.upgrade && !options.home);
+    item('ok', 'Detected ' + existing.join(', ') + ' in package.json');
+    if (!options.upgrade && !ui) {
+      return outro('Existing installation preserved. Run errtap upgrade --dry-run to review SDK updates.');
     }
     const { upgrade } = await import('./upgrade.mjs');
-    return upgrade({ options: { ...options, upgrade: true }, existing, manifest, pkg, ask });
+    return upgrade({ options: { ...options, upgrade: true }, existing, manifest, pkg, ui });
   }
-  const detected = ['next', 'expo', 'vite'].find(name => deps[name]) ||
-    (deps['react-native'] || deps['@nestjs/core'] || deps.react ? null : 'node');
+  const detected = detectPlatform(deps);
   const local = localEnv();
-  if (ask && !await wizard(options, detected, pkg, local, ask)) return console.log('Cancelled. No files changed.');
+  intro(options.login ? 'Connect ' + app : 'Set up ' + app, !options.login && !options.home);
+  if (ui && !await wizard(options, detected, pkg, local, ui)) return outro('Cancelled. No files changed.');
   const platform = options.platform || detected;
   if (!Object.hasOwn(targets, platform)) throw new Error('Automatic setup supports Next.js, Vite, Node and Expo. Use manual SDK setup for this framework.');
   if (!options.login && options.sourcemaps && !['next', 'vite'].includes(platform)) throw new Error('Use sourcemaps upload directly for Node or Expo.');
@@ -111,7 +98,7 @@ async function setup(options, ask) {
   const current = local[key];
   let dsn = options.browser ? undefined : configuration({ dsn: options.dsn }).dsn;
   if (dsn) destination({ dsn });
-  if (!dsn && !options.browser && !options.dryRun) throw new Error('Pass --dsn, set ERRTAP_DSN or use --browser.');
+  if (!dsn && !options.browser && !options.dryRun) throw problem('No project DSN found.', 'Pass --dsn, set ERRTAP_DSN or use --browser.');
   const old = read('.env.local');
   const updateEnv = current !== dsn || !current;
   if (updateEnv && current !== undefined && !options.replace) {
@@ -128,18 +115,13 @@ async function setup(options, ask) {
   const notes = [];
   if (!options.login) planApp({ pkg, manifest, before, deps, sdk, version, platform, prefix, options, changes, notes });
   const originals = new Map([...changes.keys()].map(path => [path, existsSync(path) ? read(path) : null]));
-  const files = [...changes.keys()];
-  if (updateEnv) files.push('.env.local');
-  if (ask && !await confirmPlan(files, options, ask)) return console.log('Cancelled. No files changed.');
-  if (options.dryRun) {
-    if (!options.login) console.log('Package manager: %s%s', options.packageManager, options.install ? ' (would install)' : '');
-    for (const file of files) console.log('Would update %s', file);
-    return;
-  }
+  const plan = { changes, originals, env: updateEnv && key };
+  if (options.dryRun && !options.login) item('info', 'Package manager: ' + options.packageManager + (options.install ? ' (would install)' : ' '));
+  if (!await confirmPlan(plan, options, ui)) return outro('Cancelled. No files changed.');
+  if (options.dryRun) return outro('Dry run. No files changed.');
   if (options.browser) {
     const { pair } = await import('./pair.mjs');
     dsn = await pair({ ...options, platform });
-    console.log('  ' + pink('✓') + ' Project approved');
   }
   for (const [path, original] of originals) {
     if ((existsSync(path) ? read(path) : null) !== original) throw new Error(path + ' changed during setup. Please retry.');
@@ -151,19 +133,26 @@ async function setup(options, ask) {
       ? old + (old && !old.endsWith('\n') ? nl : '') + key + '=' + dsn + nl
       : old.replace(setting, (_, left) => left + dsn));
   }
+  step('Applying');
   for (const [path, content] of changes) {
     const exists = path === '.env.local' ? existsSync(path) : originals.get(path) !== null;
     if (exists && !lstatSync(path).isFile()) throw new Error('Expected a regular file at ' + path);
     writeFileSync(path, content, { flag: exists ? 'w' : 'wx', mode: path === '.env.local' ? 0o600 : 0o644 });
-    console.log('  ' + pink('✓') + ' Updated %s', path);
+    item('ok', (exists ? 'Updated ' : 'Created ') + path);
   }
   if (options.install) {
-    install(options.packageManager);
+    await uninterrupted(() => install(options.packageManager));
   } else if (!options.login && changes.has('package.json')) {
     notes.unshift('Run ' + options.packageManager + ' install to update dependencies and the lockfile.');
   }
-  console.log('\n  ' + pink('ErrTap') + ' · ' + platform + ' configured');
-  console.log(['Set ' + key + ' in your deployment environment.', ...notes, 'Run errtap doctor to verify access.'].join('\n'));
+  const run = launcher(options.packageManager ?? 'npm', { ...pkg.dependencies, ...pkg.devDependencies });
+  if (ui) {
+    const { offerTest } = await import('./checks.mjs');
+    await offerTest(dsn, ui);
+  }
+  step('Next steps');
+  for (const note of ['Set ' + key + ' in your deployment environment.', ...notes, 'Verify access any time with ' + bold(run + ' doctor')]) item('info', note);
+  outro(labels[platform] + (options.login ? ' connected.' : ' configured. Start your app and errors will appear in Issues.'));
 }
 
 function planApp({ pkg, manifest, before, deps, sdk, version, platform, prefix, options, changes, notes }) {

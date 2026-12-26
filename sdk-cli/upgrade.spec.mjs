@@ -140,6 +140,16 @@ test('failed install rolls back manifest, config and package lock', async t => {
   assert.ok(!exists('next.config.mjs'));
 });
 
+test('an installer stopped by a signal rolls back instead of reporting success', async t => {
+  const { run, write, read } = app(t);
+  const original = read('package.json');
+  write('bun.lock', 'old lock');
+  write('bun', '#!/bin/sh\necho changed > bun.lock\nkill -INT $$\n', 0o755);
+  assert.match(await run('upgrade --no-sourcemaps --install', {}, true), /interrupted/);
+  assert.equal(read('package.json'), original);
+  assert.equal(read('bun.lock'), 'old lock');
+});
+
 test('never downgrades, edits aliases, follows symlinks or guesses a missing registry release', async t => {
   const { run, write, read, cwd } = app(t);
   const original = read('package.json');

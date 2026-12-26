@@ -16,11 +16,29 @@ Choose the command for your package manager. You need Node.js 22.12+ with every 
 
 Setup checks the nearest `packageManager` field or lockfile, including workspace roots. Use `--package-manager npm|pnpm|yarn|bun` to override detection. If your registry enforces a minimum release age, wait for new packages to become available. After installing the CLI as a development dependency, run `npm exec -- errtap`, `pnpm exec errtap`, `yarn errtap` or `bun run errtap` with the same arguments.
 
+## Commands
+
+Run `errtap` on its own in a terminal for a menu that shows how the app is set up and what you can do next.
+
+| Command | What it does |
+| --- | --- |
+| `init` | Set up an app, or upgrade the ErrTap SDKs it already has |
+| `upgrade` | Upgrade SDKs and preserve application code |
+| `login` / `logout` | Connect a project in the browser, or forget the upload credential saved for this app |
+| `status` | Show the framework, SDKs, project and uploader without network requests |
+| `doctor` | Check SDK versions, credentials and source maps, with a fix for each problem |
+| `test` | Send one labelled test error to confirm events arrive |
+| `open [dashboard\|docs]` | Open ErrTap in your browser |
+| `sourcemaps upload` | Upload source maps with progress and sizes |
+| `releases deploy` | Mark a deployment |
+
+`status` and `doctor` accept `--json` for scripts. `doctor` exits with code 1 when a check fails, including a private upload token stored in a public build variable. `test` counts towards usage and can trigger alert rules. It asks first in a terminal, and `--yes` skips the question.
+
 ## Guided setup
 
-1. Press Enter to accept the detected framework or type the number of another framework.
+1. Use the arrow keys or a number to choose a framework, then press Enter. The detected one is selected. Press Esc to cancel at any question.
 2. Next.js and Vite apps with a build script can turn on automatic source map uploads. Choose whether to install dependencies with your detected manager.
-3. Use your existing DSN, paste one from **Project settings → Client keys**, or sign in through the browser. Review the file list and confirm before setup proceeds.
+3. Use your existing DSN, paste one from **Project settings → Client keys**, or sign in through the browser. Review the file list, choose **View diff** to see every edited line, then apply or cancel.
 4. For browser sign-in, enter the eight-character code from your own terminal, select a project and approve the connection. The CLI writes the public DSN to the framework variable in `.env.local`. Set that variable on the deployment host separately.
 
 To pair an already instrumented app, run `npx @errtap/cli@latest login`. Add `--sourcemaps` for local map access. The browser uses your normal dashboard session. It requires owner, admin or developer access and an active client key. The terminal receives no dashboard cookie or account token. Codes expire after ten minutes and can be redeemed once. Declining the request leaves the app unchanged.
@@ -40,14 +58,14 @@ npx @errtap/cli@latest upgrade --sourcemaps
 
 Use `--sourcemaps` for Next.js. For other SDKs, run `npx @errtap/cli@latest upgrade`. The CLI checks npm’s latest stable releases for direct ErrTap dependencies in the current app. It preserves exact pins, caret or tilde prefixes and dependency sections. It leaves your instrumentation, entry points, DSN and environment files alone. No sign-in is required.
 
-For example, an app on `@errtap/next@^0.6.4` can move to `^0.7.0` while keeping its existing uploader. Turbopack generates server maps by default. For Webpack the CLI adds `experimental.serverSourceMaps: true` to a static Next.js config without replacing other settings. If there is no upload hook, the CLI can add the SDK uploader to a standard Next.js build. Check for separate CI upload steps before accepting a new hook.
+For example, an app on `@errtap/next@^0.6.4` can move to `^0.7.0` while keeping its existing uploader. Turbopack generates server maps by default. For Webpack the CLI adds `experimental.serverSourceMaps: true` to a static Next.js config without replacing other settings. If there is no upload hook, the CLI can add the SDK uploader to a standard Next.js build. The CLI also recognizes a build script that runs your own uploader file, such as `node scripts/upload-maps.mjs`, and keeps it. If the wizard cannot update your build settings safely, it explains why and continues with the SDK upgrade. Check for separate CI upload steps before accepting a new hook.
 
 Server maps can include original server code. Keep secrets in environment variables. Set the project DSN and `ERRTAP_AUTH_TOKEN` in CI, and use the same release for the SDK and upload. Rebuild and check the server map count in the build output.
 
 - `--no-sourcemaps` leaves build scripts and map settings unchanged. Existing uploaders still run and the upgraded SDK can include server maps.
 - `--no-wizard` skips questions. By default the CLI runs the detected package manager when changes are needed. Add `--no-install` to update the files yourself before installing.
-- Custom dependency sources, ambiguous config, explicit opt-outs and conflicting scripts require manual review. The CLI stops before writing and explains what to check. Use `upgrade --no-sourcemaps` to update supported dependencies separately.
-- If installation fails, the CLI restores its edits and the package manager lockfile. Rerun your installer if it partially updated installed packages.
+- Custom dependency sources, ambiguous config, explicit opt-outs and conflicting scripts require manual review. With an explicit `--sourcemaps`, the CLI stops before writing and explains what to check. Use `upgrade --no-sourcemaps` to update supported dependencies separately.
+- If installation fails or you press Ctrl+C, the CLI restores its edits and the package manager lockfile. Rerun your installer if it partially updated installed packages.
 
 ## Skip the wizard
 

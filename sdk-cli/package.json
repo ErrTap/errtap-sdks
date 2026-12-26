@@ -1,6 +1,6 @@
 {
   "name": "@errtap/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Connect applications, verify ErrTap credentials, upload source maps and mark deployments",
   "type": "module",
   "bin": {

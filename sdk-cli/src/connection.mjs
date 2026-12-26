@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -30,6 +30,13 @@ function localCredential(dsn) {
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
   }
+}
+
+/** Forget the paired credential for this app. Revoking it still happens in the dashboard. */
+export function removeCredential(dsn) {
+  if (!localCredential(dsn)) return false;
+  unlinkSync(credentialPath(dsn));
+  return true;
 }
 
 export function localEnv() {
@@ -144,5 +151,5 @@ export async function connect(config, requireUpload = false, countMaps = false) 
     if (result?.project !== check.project) throw new Error('Upload token and DSN belong to different projects.');
     maps = result.maps;
   }
-  return { project: check.project, maps, upload };
+  return { project: check.project, maps, upload, event: data => post(origin, 'error', 'DSN ' + key, data) };
 }

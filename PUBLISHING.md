@@ -67,6 +67,8 @@ After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the
 
 ## CLI release
 
+Verified [`@errtap/cli@0.3.0`](https://www.npmjs.com/package/@errtap/cli/v/0.3.0) on 26 December 2026. The packed archive passed the CLI specs on Node.js 22, 24 and 26. The registry integrity matched the tested archive. An interrupted install restored the manifest and lockfile.
+
 Verified [`@errtap/cli@0.2.0`](https://www.npmjs.com/package/@errtap/cli/v/0.2.0) on 26 December 2026. A clean registry install upgraded an existing Next.js app from `^0.6.4` to `^0.7.0` and reused its uploader. Repeat the upgrade and check for a clean diff before promoting a new CLI.
 
 Verified [`@errtap/cli@0.1.0`](https://www.npmjs.com/package/@errtap/cli/v/0.1.0) on 26 December 2026. The published archive installs `@errtap/next@^0.7.0` for new Next.js integrations. Existing SDK dependencies are preserved.
