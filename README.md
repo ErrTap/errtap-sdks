@@ -12,6 +12,8 @@ Official SDKs for [ErrTap](https://www.errtap.com): error tracking, logs, Web Vi
 | [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.4 | `composer require errtap/laravel:0.4.4` | [Laravel](https://docs.errtap.com/platforms/laravel) |
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.2 | `dotnet add package ErrTap --version 0.3.2` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 
+The [Go SDK](./sdk-go) is available from source for Go 1.22 and later. It includes `net/http` panic reporting, structured logs, operation spans and cron check-ins.
+
 The [React Native SDK](./sdk-react-native#install) supports URL DSNs on runtimes before 0.80 and validates the destination host and port. With [Laravel scrubbing](./sdk-laravel-php#install) enabled, the SDK redacts sensitive arrays and checks the output of `beforeSend` before sending events.
 
 Already using a Sentry SDK? Point it at your ErrTap DSN. See [Sentry SDKs](https://docs.errtap.com/platforms/sentry-sdks).
@@ -26,22 +28,22 @@ The [ErrTap CLI](./sdk-cli) sets up Next.js, Vite, Node.js and Expo apps. It can
 
 ## What each SDK covers
 
-| | Browser | Node | Next | NestJS | React Native | Laravel | .NET |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Uncaught errors | yes | yes | yes (both sides) | yes (filter) | yes | via exception hook | yes (middleware) |
-| Manual capture | yes | yes | yes | yes | yes | yes | yes |
-| Structured logs | yes | yes | yes | yes | yes | yes | yes |
-| User feedback | yes | yes | yes | yes | no | no | no |
-| Web Vitals | yes | no | yes (client) | no | no | no | no |
-| Source-map uploader | curl | curl | `errtap-upload-sourcemaps` | curl | `errtap-upload-sourcemaps` | n/a | n/a |
-| Slow query / N+1 | no | no | no | no | no | yes | no |
-| Queue diagnostics | no | no | no | no | no | yes | no |
-| SDK identity, context, filtering and diagnostics | yes | yes | yes | yes | yes | yes | yes |
-| Session starts | opt-in | no | client | no | opt-in | no | no |
-| Operation spans | yes | yes | yes | yes | yes | yes | yes |
-| Cron run helper | no | yes | server | yes | no | yes | yes |
-| Local delivery counters | opt-in | opt-in | opt-in | opt-in | opt-in | no | no |
-| Memory buffer for transient failures | opt-in | opt-in | opt-in | opt-in | opt-in | no | no |
+| | Browser | Node | Next | NestJS | React Native | Laravel | .NET | Go |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Uncaught errors | yes | yes | yes (both sides) | yes (filter) | yes | via exception hook | yes (middleware) | defer or middleware |
+| Manual capture | yes | yes | yes | yes | yes | yes | yes | yes |
+| Structured logs | yes | yes | yes | yes | yes | yes | yes | yes |
+| User feedback | yes | yes | yes | yes | no | no | no | no |
+| Web Vitals | yes | no | yes (client) | no | no | no | no | no |
+| Source-map uploader | curl | curl | `errtap-upload-sourcemaps` | curl | `errtap-upload-sourcemaps` | n/a | n/a | n/a |
+| Slow query / N+1 | no | no | no | no | no | yes | no | no |
+| Queue diagnostics | no | no | no | no | no | yes | no | no |
+| SDK identity, context, filtering and diagnostics | yes | yes | yes | yes | yes | yes | yes | yes |
+| Session starts | opt-in | no | client | no | opt-in | no | no | no |
+| Operation spans | yes | yes | yes | yes | yes | yes | yes | yes |
+| Cron run helper | no | yes | server | yes | no | yes | yes | yes |
+| Local delivery counters | opt-in | opt-in | opt-in | opt-in | opt-in | no | no | yes |
+| Memory buffer for transient failures | opt-in | opt-in | opt-in | opt-in | opt-in | no | no | no |
 
 Session and span reporting is optional and uses the log quota. Cron heartbeats are plain HTTP pings to a monitor URL and work from any language.
 
@@ -78,6 +80,7 @@ All SDKs follow these rules:
 - `sdk-js/` is the shared source for the browser and Node SDKs. `sdk-js-browser/index.js`, `sdk-node/index.js` and `sdk-react-native/telemetry.js` are generated from it with `node sync.mjs`; edit `sdk-js/`, not the generated files.
 - One folder per published package; each has its own `README.md`.
 - `sdk-dotnet-tests/` holds transport tests for the .NET SDK.
+- Run the Go checks with `cd sdk-go && go vet ./... && go test -race ./...` from this directory.
 - Run the JS SDK tests with `npm run test:sdk` from the ErrTap monorepo root.
 
 ## Issues and contributions
