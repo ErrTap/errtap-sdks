@@ -2,7 +2,7 @@
 
 Next.js SDK for [ErrTap](https://www.errtap.com). Reports errors from both sides of an App Router app: the browser (through [`@errtap/browser`](../sdk-js-browser)) and the Node.js server (through [`@errtap/node`](../sdk-node)). Includes a request-error hook, Core Web Vitals, and a source-map uploader.
 
-- Package: [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) (source v0.6.3)
+- Package: [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) (source v0.6.4)
 - Docs: [docs.errtap.com/platforms/nextjs](https://docs.errtap.com/platforms/nextjs)
 
 ## Install

@@ -1,6 +1,6 @@
 {
   "name": "@errtap/next",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "ErrTap SDK for Next.js (App Router client + server)",
   "type": "module",
   "main": "client.js",
