@@ -1,0 +1,28 @@
+{
+  "name": "@errtap/cli",
+  "version": "0.1.0",
+  "description": "Connect applications, verify ErrTap credentials, upload source maps and mark deployments",
+  "type": "module",
+  "bin": {
+    "errtap": "src/cli.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ErrTap/errtap-sdks.git",
+    "directory": "sdk-cli"
+  },
+  "homepage": "https://docs.errtap.com",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "commander": "^15.1.0"
+  }
+}

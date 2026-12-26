@@ -59,6 +59,12 @@ Install the published versions above in a disposable or staging consumer. Save i
 4. Run `npm run verify:sdks`, `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
 5. Push the changes to main. Verify the app deployments and source mirrors, then compare Project settings → Install SDK and the published guides with the registries. The mirror workflows update source only. Documentation edits do not require republishing packages.
 
+## CLI release
+
+Release `@errtap/cli` independently of the runtime SDK patch train. Apply the `SOURCEMAP` key migration, deploy the API with the credential checks and device pairing routes, then deploy the dashboard with `/cli`. Verify browser approval and denial before publishing. Run `npm run test:sdk`, then `npm pack -w @errtap/cli --dry-run` and test a real archive in a disposable app using the [CLI guide](./sdk-cli). Verify a stored, mapped event for the app release before promoting it. The CLI reports no runtime SDK identity and stays outside the dashboard runtime version catalog.
+
+The Next.js uploader shares map pairing code with the CLI. Run `node sdk/sync.mjs` after changing the Next.js map helpers and check that the CLI archive contains `src/link.mjs`.
+
 ## Future releases
 
 For future npm changes, check live versions first. Update identity constants, manifests, wrapper ranges, application dependencies and SDK docs together. Run `node sdk/sync.mjs`, `npm install --package-lock-only --ignore-scripts`, tests and dry-runs. Update the runbook inventory and version checks together. Only published versions belong in the API registry fallback.

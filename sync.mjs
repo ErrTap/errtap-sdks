@@ -20,12 +20,19 @@ const HEADER = `// GENERATED FILE — do not edit. Source: sdk/sdk-js (telemetry
 
 const telemetry = readFileSync(join(SDK, 'sdk-js/telemetry.js'), 'utf8');
 const TARGETS = [
+  { glue: 'link.mjs', out: 'sdk-cli/src/link.mjs' },
   { glue: 'telemetry.js', out: 'sdk-react-native/telemetry.js' },
   { glue: 'browser.js', out: 'sdk-js-browser/index.js' },
   { glue: 'node.js', out: 'sdk-node/index.js' },
 ];
 
 function generate(glueFile) {
+  if (glueFile === 'link.mjs') {
+    const uploader = readFileSync(join(SDK, 'sdk-next/upload-sourcemaps.mjs'), 'utf8');
+    const helpers = uploader.match(/\/\*\*\n \* Pair every map[\s\S]*?(?=async function walk\()/)?.[0];
+    if (!helpers?.includes('export function serverFile')) throw new Error('Missing Next.js map helpers');
+    return "// GENERATED from sdk-next/upload-sourcemaps.mjs by sdk/sync.mjs\nimport { basename, dirname, join, sep } from 'node:path';\n\n" + helpers.trimEnd() + '\n';
+  }
   if (glueFile === 'telemetry.js') return '// GENERATED from sdk-js/telemetry.js by sdk/sync.mjs\n' + telemetry;
   const helpers = telemetry.replace('export function createDelivery', 'function createDelivery')
     .replace('export function createTelemetry', 'function createTelemetry')
