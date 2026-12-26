@@ -59,6 +59,12 @@ Install the published versions above in a disposable or staging consumer. Save i
 4. Run `npm run verify:sdks`, `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
 5. Push the changes to main. Verify the app deployments and source mirrors, then compare Project settings → Install SDK and the published guides with the registries. The mirror workflows update source only. Documentation edits do not require republishing packages.
 
+## Go module
+
+Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.1.0` on 26 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
+
+After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
+
 ## CLI release
 
 Verified [`@errtap/cli@0.2.0`](https://www.npmjs.com/package/@errtap/cli/v/0.2.0) on 26 December 2026. A clean registry install upgraded an existing Next.js app from `^0.6.4` to `^0.7.0` and reused its uploader. Repeat the upgrade and check for a clean diff before promoting a new CLI.
