@@ -18,9 +18,15 @@
 |---|---|---|---|
 | @errtap/next | 0.6.3 | 0.6.4 | Store Turbopack source maps under their chunk name |
 
+## Next release, pending publication
+
+| Package | Current | Next | Changes |
+|---|---|---|---|
+| @errtap/next | 0.6.4 | 0.7.0 | Upload server source maps. A minor version because the upload now includes server source |
+
 ## 1. Verify and publish
 
-All releases above are complete. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck it. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
+The releases verified above are complete. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck it. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
 
 Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
