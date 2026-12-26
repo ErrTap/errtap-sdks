@@ -89,6 +89,25 @@ test('feedback strips query and fragment from page and explicit URLs and preserv
 });
 
 for (const [name, sdk] of [['browser', browser], ['node', node], ['next', next], ['next/server', server], ['nestjs', nest], ['react-native', native]]) {
+  test(name + ' reclaims space from queued logs and flushes errors independently', async t => {
+    setOffline(t);
+    sdk.init({ ...cfg, bufferOffline: true, deliveryStats: true });
+    for (let i = 0; i < 20; i++) await sdk.logger.info('log-' + i);
+    await sdk.captureMessage('important');
+    await tick();
+    assert.equal(sdk.getDeliveryStats().log.evicted_for_error, 1);
+    navigator.onLine = true;
+    const gate = Promise.withResolvers();
+    answer = call => call.message === 'log-1' ? gate.promise : accepted;
+    const flushing = sdk.flush();
+    await tick();
+    assert.deepEqual(calls.map(c => c.message), ['important', 'log-1']);
+    assert.equal(sdk.getDeliveryStats().error.accepted, 1);
+    gate.resolve(accepted);
+    await flushing;
+    assert.deepEqual(calls.slice(1).map(c => c.message), Array.from({ length: 19 }, (_, i) => 'log-' + (i + 1)));
+  });
+
   test(name + ' keeps offline order and keys across concurrent flushes, honors pauses per endpoint', async t => {
     let now = 10000;
     t.mock.method(Date, 'now', () => now);
@@ -193,15 +212,15 @@ test('a busy transport leaves the waiting event available for another flush', as
   node.init({ ...cfg, bufferOffline: true, deliveryStats: true });
   const gate = Promise.withResolvers();
   answer = () => gate.promise;
-  const pending = Array.from({length: 100}, (_, index) => node.captureMessage(String(index)));
+  const pending = Array.from({length: 99}, (_, index) => node.captureMessage(String(index)));
   await node.captureMessage('waiting');
   await node.flush();
-  assert.equal(calls.length, 100);
+  assert.equal(calls.length, 99);
   assert.equal(node.getDeliveryStats().error.buffered, 1);
   gate.resolve(accepted);
   await Promise.all(pending);
   await node.flush();
-  assert.equal(calls.length, 101);
+  assert.equal(calls.length, 100);
   assert.equal(calls.at(-1).message, 'waiting');
 });
 
@@ -348,4 +367,97 @@ test('a suppressed repeat keeps the link to the browser error already sent', asy
   await browser.captureException(error);
   assert.equal(calls.length, 1);
   assert.equal(browser.lastEventId(), id);
+});
+
+test('evicting a queued log during a flush skips its snapshot without removing a newer entry', async t => {
+  setOffline(t);
+  node.init({ ...cfg, bufferOffline: true });
+  for (let i = 0; i < 20; i++) await node.logger.info('log-' + i);
+  navigator.onLine = true;
+  const gate = Promise.withResolvers();
+  answer = call => call.message === 'log-0' ? gate.promise : accepted;
+  const flushing = node.flush();
+  await tick();
+  navigator.onLine = false;
+  await node.captureMessage('new');
+  navigator.onLine = true;
+  gate.resolve(accepted);
+  await flushing;
+  await node.flush();
+  assert.equal(calls.length, 20);
+  assert.equal(calls[0].message, 'log-0');
+  assert.equal(calls[1].message, 'log-2');
+  assert.equal(calls.at(-1).message, 'new');
+});
+
+for (const [name, sdk] of [['browser', browser], ['next/client', next]]) {
+  test(name + ' clears unsuccessful feedback links and lets the same error retry', async t => {
+    let now = 10_000;
+    t.mock.method(Date, 'now', () => now);
+    for (const rejection of [{ ok: false, status: 400 }, rateLimit('5')]) {
+      sdk.init(cfg);
+      answer = () => rejection;
+      const error = Error('bad');
+      const sending = sdk.captureException(error);
+      const id = sdk.lastEventId();
+      assert.ok(id);
+      await sdk.captureException(error);
+      await sending;
+      assert.equal(sdk.lastEventId(), undefined);
+      answer = () => accepted;
+      await sdk.captureFeedback({ message: 'note' });
+      assert.equal(calls.at(-1).eventId, undefined);
+      now += 5000;
+      await sdk.captureException(error);
+      assert.notEqual(sdk.lastEventId(), id);
+      assert.equal(sdk.lastEventId(), calls.at(-1).id);
+    }
+    assert.equal(calls.length, 6);
+  });
+
+  test(name + ' clears dropped and expired ids, preserving a newer accepted capture', async t => {
+    const gate = Promise.withResolvers();
+    sdk.init(cfg);
+    answer = () => gate.promise;
+    const sending = sdk.captureMessage('old');
+    answer = () => accepted;
+    await sdk.captureMessage('new');
+    gate.resolve({ ok: false, status: 400 });
+    await sending;
+    assert.equal(sdk.lastEventId(), calls.at(-1).id);
+    setOffline(t);
+    let now = 10_000;
+    t.mock.method(Date, 'now', () => now);
+    sdk.init({ ...cfg, bufferOffline: true });
+    for (let i = 0; i < 20; i++) await sdk.captureMessage('queued-' + i);
+    const last = sdk.lastEventId();
+    assert.ok(last);
+    await sdk.captureMessage('dropped');
+    assert.equal(sdk.lastEventId(), undefined);
+    await sdk.captureMessage('queued-19');
+    assert.equal(sdk.lastEventId(), last);
+    now += 3600_000;
+    await sdk.flush();
+    assert.equal(sdk.lastEventId(), undefined);
+  });
+}
+
+test('a previous automatic log retry does not block an explicit error retry', async t => {
+  setOffline(t);
+  node.init({ ...cfg, bufferOffline: true });
+  await node.logger.info('log');
+  const gate = Promise.withResolvers();
+  answer = call => call.message === 'log' ? gate.promise : accepted;
+  navigator.onLine = true;
+  await node.captureMessage('trigger');
+  await tick();
+  navigator.onLine = false;
+  await node.captureMessage('queued');
+  navigator.onLine = true;
+  const retry = node.flush();
+  await tick();
+  assert.deepEqual(calls.map(c => c.message), ['trigger', 'log', 'queued']);
+  gate.resolve(accepted);
+  await retry;
+  assert.equal(calls.length, 3);
 });

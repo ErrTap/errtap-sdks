@@ -128,12 +128,12 @@ export function init(options) {
     logEndpoint: resolved.logEndpoint,
   };
 
-  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.4' }, (...args) => {
+  const runtime = createTelemetry(options, { sdkName: '@errtap/react-native', sdkVersion: '0.5.5' }, (...args) => {
     if (runtime === telemetry) return sendLog(...args);
   }, stringifySafely);
   telemetry = runtime;
   delivery = createDelivery({
-    enabled: options.bufferOffline, active: () => runtime === telemetry, diagnose: runtime.diagnose,
+    enabled: options.bufferOffline, reserveFatal: true, active: () => runtime === telemetry, diagnose: runtime.diagnose,
   });
   if (telemetry.sessionId) sendLog('info', 'errtap.session', {});
   const errorUtils = globalThis.ErrorUtils;
@@ -374,24 +374,26 @@ async function sendPending(pending, storage, current) {
     telemetry.diagnose('error', pending.attempts >= 4 ? 'attempt_limit' : 'expired');
     return remove();
   }
+  // Older records may contain a multi-day quota pause with no reason.
+  // Respect it for that crash without silencing unrelated events on upgrade.
+  if (pending.version !== 2 && pending.retryAt > Date.now()) return;
+  pending.version = 2;
   delivery.pause(cfg.endpoint, pending.retryAt);
   pending.retryAt = delivery.resumeAt(cfg.endpoint);
   if (pending.retryAt > Date.now()) return save();
-  pending.attempts++;
   await save();
   if (!current()) return;
-  const done = await deliver(cfg.endpoint, pending.body, pending.id, true);
+  const state = await deliver(cfg.endpoint, pending.body, pending.id, true);
   if (!current()) return;
-  if (done) return remove();
+  if (state === 'accepted' || state === 'rejected') return remove();
   pending.retryAt = delivery.resumeAt(cfg.endpoint);
-  if (pending.retryAt > Date.now()) {
-    pending.attempts--; // a quota reply is not a failed send; the seven-day limit still applies
-    return save();
-  }
+  // Waiting for a free socket or a rate limit is not a failed attempt.
+  if (state === 'unavailable') pending.attempts++;
   if (pending.attempts >= 4) {
     telemetry.diagnose('error', 'attempt_limit');
     return remove();
   }
+  return save();
 }
 
 function sendLog(level, message, data) {

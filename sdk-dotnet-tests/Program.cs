@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using System.Net.Sockets;
 using System.Net;
 using System.Text.Json;
 using ErrTap;
@@ -12,6 +15,52 @@ await LogRateLimitDoesNotPauseErrors();
 await EventTagsMergeWithConfiguredTags();
 await OversizedMetadataIsDroppedNotTheEvent();
 await DiagnosticsAndSpans();
+await PreservesOriginalException();
+await DrainsOnDisposal();
+
+static async Task PreservesOriginalException()
+{
+    var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.Accepted));
+    using var http = new HttpClient(handler);
+    using var disabled = new ErrTapClient(new ErrTapOptions());
+    using var enabled = NewClient(http);
+    foreach (var client in new[] { disabled, enabled })
+    {
+        var original = new BrokenFormatting();
+        var middleware = new ErrTapMiddleware(_ => throw original, client);
+        try { await middleware.InvokeAsync(new DefaultHttpContext()); }
+        catch (Exception ex) when (ReferenceEquals(ex, original)) { continue; }
+        throw new Exception("middleware swallowed application exception");
+    }
+    await enabled.FlushAsync();
+    using var payload = JsonDocument.Parse(handler.Bodies.Single());
+    Assert(payload.RootElement.GetProperty("message").GetString() == nameof(BrokenFormatting), "safe fallback");
+}
+
+static async Task DrainsOnDisposal()
+{
+    using var server = new TcpListener(IPAddress.Loopback, 0);
+    server.Start();
+    var accepted = false;
+    var host = new ServiceCollection().AddErrTap(o =>
+    {
+        o.Dsn = $"http://et_test@127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/1";
+        o.OnDiagnostic = (result, _) => accepted = result == "accepted";
+    }).BuildServiceProvider();
+    host.GetRequiredService<ErrTapClient>();
+    ErrTap.ErrTap.CaptureMessage("shutdown");
+    using var connection = await server.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    var stream = connection.GetStream();
+    await stream.ReadAsync(new byte[4096]).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+    var respond = Task.Run(async () =>
+    {
+        await Task.Delay(150);
+        await stream.WriteAsync("HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray());
+    });
+    host.Dispose();
+    Assert(accepted, "disposal must wait for outstanding request");
+    await respond;
+}
 
 Console.WriteLine("ErrTap .NET transport tests passed");
 
@@ -244,7 +293,7 @@ static async Task DiagnosticsAndSpans()
     Assert(outcomes.Contains("filtered") && handler.Attempts == 3, "filtered events are never sent");
     var log = JsonDocument.Parse(handler.Bodies[0]).RootElement;
     var ctx = log.GetProperty("context");
-    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.3.1", "version protected");
+    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.3.2", "version protected");
     Assert(ctx.GetProperty("apiKey").GetString() == "[redacted]", "scrubs additions by BeforeSend");
     Assert(ctx.GetProperty("authorization").GetString() == "[redacted]" && !log.TryGetProperty("user", out _), "scrubs log");
     var span = JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("context");
@@ -299,4 +348,10 @@ sealed class GatedHandler(Task gate) : HttpMessageHandler
         await gate.ConfigureAwait(false);
         return new HttpResponseMessage(HttpStatusCode.Accepted);
     }
+}
+
+sealed class BrokenFormatting : Exception
+{
+    public override string Message => throw new FormatException();
+    public override string ToString() => throw new FormatException();
 }

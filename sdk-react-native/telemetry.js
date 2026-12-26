@@ -193,11 +193,10 @@ function retryAfterMs(response) {
   return Number.isFinite(timestamp) ? Math.max(0, timestamp - Date.now()) : 60_000;
 }
 
-export function createDelivery({ enabled, active, diagnose, retries = 0, keepaliveMaxBytes = 0 }) {
+export function createDelivery({ enabled, active, diagnose, reserveFatal = false, retries = 0, keepaliveMaxBytes = 0 }) {
   const pausedUntil = new Map();
   const queue = [];
-  let flushing;
-  let automatic;
+  const passes = { error: {}, log: {} };
 
   function pause(url, until) {
     // A simultaneous shorter rate window must not undo a longer pause.
@@ -237,18 +236,32 @@ export function createDelivery({ enabled, active, diagnose, retries = 0, keepali
     return { state: 'unavailable', answered };
   }
 
-  // Return true for a terminal result. Only actual transport rounds consume attempts.
+  function terminal(state) {
+    return state === 'accepted' || state === 'rejected';
+  }
+
+  function discard(item) {
+    if (item.reference) item.reference.id = undefined;
+  }
+
+  function outcome(item, state, status) {
+    if (state === 'accepted') {
+      if (item.reference) item.reference.id = item.init.headers['Idempotency-Key'];
+    } else if (state === 'rejected' || !enabled) {
+      discard(item);
+    }
+    diagnose(item.kind, state, status);
+    return state;
+  }
+
   async function dispatch(item) {
     const { url, kind } = item;
-    if (Date.now() < (pausedUntil.get(url) ?? 0)) {
-      diagnose(kind, 'paused');
-      return false;
-    }
+    if (Date.now() < (pausedUntil.get(url) ?? 0)) return outcome(item, 'paused');
     const pending = inFlight.get(url) ?? 0;
-    if (pending >= 100) {
-      diagnose(kind, 'busy');
-      return false;
-    }
+    // A process that is about to exit cannot wait for ordinary requests.
+    const limit = reserveFatal && kind === 'error' && !item.persistent ? 99 : 100;
+    if (pending >= limit) return outcome(item, 'busy');
+    item.sending = true;
     item.rounds++;
     inFlight.set(url, pending + 1);
     try {
@@ -261,10 +274,9 @@ export function createDelivery({ enabled, active, diagnose, retries = 0, keepali
         item.backoff = Math.min(60_000, (item.backoff || 500) * 2);
         item.retryAt = Date.now() + item.backoff * (0.5 + Math.random() / 2);
       }
-      if (state === 'accepted' && item.reference) item.reference.id = item.init.headers['Idempotency-Key'];
-      diagnose(kind, state, status);
-      return state === 'accepted' || state === 'rejected';
+      return outcome(item, state, status);
     } finally {
+      item.sending = false;
       const remaining = inFlight.get(url) - 1;
       if (remaining) inFlight.set(url, remaining);
       else inFlight.delete(url);
@@ -278,50 +290,68 @@ export function createDelivery({ enabled, active, diagnose, retries = 0, keepali
     else if (item.rounds >= MAX_SEND_ROUNDS && Date.now() - item.createdAt >= MIN_RETRY_MS) reason = 'attempt_limit';
     // Do not retain a payload that will have expired by the next permitted send.
     else if (pausedUntil.get(item.url) >= until) reason = 'retry_window_exceeded';
-    if (reason) diagnose(item.kind, reason);
+    if (reason) {
+      discard(item);
+      diagnose(item.kind, reason);
+    }
     return !!reason;
   }
 
-  async function drain(force) {
+  async function drain(kind, force) {
     // Only an explicit flush (including an online event) bypasses local
     // backoff. Server pauses always apply to the entire affected endpoint.
     for (const item of queue.slice()) {
+      if (item.kind !== kind || !queue.includes(item)) continue;
       if (!active()) return;
       let done = expired(item);
       if (!done && globalThis.navigator?.onLine !== false &&
           Date.now() >= (pausedUntil.get(item.url) ?? 0) &&
           (force || Date.now() >= (item.retryAt ?? 0))) {
-        done = await dispatch(item) || expired(item);
+        done = terminal(await dispatch(item)) || expired(item);
       }
-      if (done) queue.splice(queue.indexOf(item), 1);
+      if (done && queue.includes(item)) queue.splice(queue.indexOf(item), 1);
     }
   }
 
-  function flush(force = true) {
-    if (flushing) return flushing;
+  function flushKind(kind, force) {
+    const pass = passes[kind];
+    if (pass.flushing) return pass.flushing;
     if (!force) {
-      return automatic ??= Promise.resolve().then(() => drain(false)).finally(() => { automatic = undefined; });
+      return pass.automatic ??= Promise.resolve().then(() => drain(kind, false)).finally(() => { pass.automatic = undefined; });
     }
     // An explicit flush may coincide with an automatic pass that skipped
     // backed-off events. Wait for it, then retry the remaining queue once.
-    return flushing = Promise.resolve(automatic).then(() => drain(true)).finally(() => { flushing = undefined; });
+    return pass.flushing = Promise.resolve(pass.automatic).then(() => drain(kind, true)).finally(() => { pass.flushing = undefined; });
+  }
+
+  async function flush(force = true) {
+    // A stalled log drain must not delay this or later error retries.
+    await Promise.all([flushKind('error', force), flushKind('log', force)]);
   }
 
   async function submit(url, init, kind, { bytes, reference, persistent = false } = {}) {
-    const item = { url, init, kind, bytes, reference, createdAt: Date.now(), rounds: 0 };
+    const item = { url, init, kind, bytes, reference, persistent, createdAt: Date.now(), rounds: 0 };
     if (persistent || !enabled || (kind !== 'error' && kind !== 'log')) return dispatch(item);
     if (globalThis.navigator?.onLine !== false) {
       if (queue.length) void flush(false);
-      if (await dispatch(item)) return true;
+      const state = await dispatch(item);
+      if (terminal(state)) return state;
     }
-    if (!active() || expired(item)) return false;
+    if (!active() || expired(item)) return;
+    let evicted = false;
     if (queue.length >= MAX_BUFFER_SIZE) {
-      diagnose(kind, 'buffer_full');
-    } else {
-      queue.push(item);
-      diagnose(kind, 'buffered');
+      const index = kind === 'error' ? queue.findIndex(entry => entry.kind === 'log' && !entry.sending) : -1;
+      if (index < 0) {
+        discard(item);
+        diagnose(kind, 'buffer_full');
+        return;
+      }
+      queue.splice(index, 1);
+      evicted = true;
     }
-    return false;
+    queue.push(item);
+    if (evicted) diagnose('log', 'evicted_for_error');
+    diagnose(kind, 'buffered');
   }
 
   return { submit, flush, pause, resumeAt: url => pausedUntil.get(url) ?? 0 };

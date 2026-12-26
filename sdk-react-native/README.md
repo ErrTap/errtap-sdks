@@ -2,7 +2,7 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.4)
+- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.5)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
@@ -164,13 +164,15 @@ Delivery counters are available from 0.5.1. The retry behavior below applies fro
 | `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Scrubbing runs before and after `beforeSend`. Free text, stack traces and email addresses may still contain personal data. |
 | `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
 | `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
-| `bufferOffline` | Keep up to 20 errors and logs in memory. When full, the buffer drops the next event it cannot send. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+| `bufferOffline` | Keep up to 20 errors and logs in memory. When full, an incoming error can displace the oldest waiting log (`evicted_for_error`). Otherwise the new event is dropped (`buffer_full`). Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+
+Errors and logs retry independently, so a slow log request cannot stall error delivery. The SDK reserves one of the 100 error request slots for a fatal crash.
 
 Buffered sends keep their original keys. New events can overtake a failed event. New arrivals trigger retries of eligible buffered items with exponential backoff and jitter up to one minute. An explicit `flush()` skips this local delay and still respects server pauses. The SDK checks expiry on retry and drops events after one hour, or once the server has answered four send rounds over at least ten minutes. Rounds that never reach the server do not count.
 
 For monthly quota and priority reserve responses, the SDK caps the pause at one hour so an upgrade can take effect before the monthly reset. Other limits honor the full `Retry-After`. Events that would expire during a pause are dropped with `retry_window_exceeded`. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
 
-With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four failed attempts or seven days when next checked. A quota pause does not consume an attempt.
+With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four failed attempts or seven days when next checked. A busy transport or server pause does not consume an attempt. A delay saved by an older SDK without a rate limit reason applies only to that saved crash.
 
 Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
 

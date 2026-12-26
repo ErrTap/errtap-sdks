@@ -2,7 +2,7 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. No Composer dependencies.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.4.3)
+- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.4.4)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
@@ -143,7 +143,7 @@ ERRTAP_QUEUE_CONTROL_TOKEN=<upload-token>   # Project settings → Upload tokens
 - Each request has a 2-second connect and 3-second total timeout. Network errors, `408` and `5xx` are retried twice; a flush stops starting new sends after five seconds. An in-flight request can finish later.
 - Other `4xx` responses are final. From 0.4.3, a `429` pauses later sends to the affected endpoint for the same credential. The SDK honors `Retry-After` (60 seconds if missing). For monthly quota or priority reserve limits it permits another send after at most one hour. Set `ERRTAP_RETRY_AFTER_MAX_SECONDS` to a shorter quota recheck interval in seconds.
 - The pause is local to the current PHP runtime by default. Set `ERRTAP_COOLDOWN_CACHE_STORE=redis` to share it across workers using a Laravel cache store with atomic locks. The lock wait is limited to one second. On a cache write failure, the local pause remains in effect and `onDiagnostic` reports `cooldown_write_failed`.
-- A single request holds at most 50 pending events.
+- A single request holds at most 50 pending events. From 0.4.4, deferred delivery skips known endpoint pauses and sends errors first. At capacity an incoming error can replace the oldest lower-priority item (`evicted_for_error`). If all 50 items are errors, additional events receive `buffer_full`.
 - Telemetry never throws into your application.
 
 ## Releases and source maps

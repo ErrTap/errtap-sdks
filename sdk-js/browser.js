@@ -23,7 +23,7 @@ let vitalsInstalled = false;
 /**
  * @param {{ dsn: string, endpoint?: string, environment?: string, release?: string, tags?: object, vitals?: boolean, vitalsSampleRate?: number }} options
  */
-export function init(options, adapter) {
+export function init(options, adapter, adapterVersion) {
   configure(
     options,
     () => ({
@@ -34,7 +34,9 @@ export function init(options, adapter) {
     { keepalive: true },
     // ponytail: a fixed per-page cap and dedupe window; make them options if a customer needs to tune them
     { dedupeMs: 60_000, maxPerMinute: 60, keepaliveMaxBytes: 60 * 1024 },
-    adapter === 'next' ? { sdkName: '@errtap/next', sdkVersion: '0.6.2' } : { sdkName: '@errtap/browser', sdkVersion: '0.6.2' },
+    adapter === 'next'
+      ? { sdkName: '@errtap/next', sdkVersion: adapterVersion, transportName: '@errtap/browser', transportVersion: '0.6.3' }
+      : { sdkName: '@errtap/browser', sdkVersion: '0.6.3' },
   );
   if (typeof window === 'undefined') return;
   if (!vitalsInstalled && options?.vitals !== false && Math.random() < (options?.vitalsSampleRate ?? 1)) {

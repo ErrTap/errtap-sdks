@@ -102,5 +102,23 @@ namespace {
     ErrTap::captureMessage('lock timeout');
     ErrTap::captureMessage('still paused');
     check(array_slice($outcomes, -3) === ['cooldown_write_failed', 'rate_limited', 'paused'], 'local fallback');
+    $init('et_paused_logs');
+    $responses[] = [429, '60'];
+    ErrTap::info('limit logs');
+    $pause->setValue(null, []);
+    foreach (['et_paused_logs', 'et_busy_logs'] as $key) {
+        $calls = $outcomes = [];
+        $init($key);
+        ErrTap::deferSends(true);
+        for ($i = 0; $i < 50; ++$i) ErrTap::info("log $i");
+        ErrTap::captureException(new \RuntimeException('exception after logs'));
+        ErrTap::flush();
+        check(str_ends_with($calls[0], '/ingest/error'), 'exception first');
+        if ($key === 'et_paused_logs') {
+            check(count($calls) === 1 && count(array_keys($outcomes, 'paused')) === 50, 'paused logs skipped');
+        } else {
+            check(count($calls) === 50 && in_array('evicted_for_error', $outcomes, true), 'bounded eviction');
+        }
+    }
     echo "cooldown checks OK\n";
 }

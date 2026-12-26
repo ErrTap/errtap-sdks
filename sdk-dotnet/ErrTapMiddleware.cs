@@ -30,27 +30,35 @@ public sealed class ErrTapMiddleware
         catch (Exception ex)
         {
             failed = true;
-            _client.CaptureException(ex, new Dictionary<string, object?>
+            try
             {
-                ["url"] = context.Request.Path.ToString(),
-                ["context"] = new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier },
-                ["tags"] = new Dictionary<string, object?>
+                _client.CaptureException(ex, new Dictionary<string, object?>
                 {
-                    ["method"] = context.Request.Method,
-                    ["status"] = 500,
-                },
-            });
+                    ["url"] = context.Request.Path.ToString(),
+                    ["context"] = new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier },
+                    ["tags"] = new Dictionary<string, object?>
+                    {
+                        ["method"] = context.Request.Method,
+                        ["status"] = 500,
+                    },
+                });
+            }
+            catch { /* Reporting must never replace the application's exception. */ }
             throw;
         }
         finally
         {
-            if (_client.TraceHttp)
+            try
             {
-                var status = failed ? 500 : context.Response.StatusCode;
-                var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)";
-                _client.RecordSpan("http.server", $"{context.Request.Method} {route}", Stopwatch.GetElapsedTime(start),
-                    status >= 400, status, context.TraceIdentifier);
+                if (_client.TraceHttp)
+                {
+                    var status = failed ? 500 : context.Response.StatusCode;
+                    var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)";
+                    _client.RecordSpan("http.server", $"{context.Request.Method} {route}", Stopwatch.GetElapsedTime(start),
+                        status >= 400, status, context.TraceIdentifier);
+                }
             }
+            catch { /* Reporting must never replace the application's exception. */ }
         }
     }
 }

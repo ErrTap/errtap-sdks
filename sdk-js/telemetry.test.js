@@ -159,3 +159,18 @@ test('server wrappers isolate request headers, track custom spans once, send che
   assert.equal(calls[2].req.headers.Authorization, undefined);
   assert.deepEqual(calls[2].data, { status: 'failure', runId: 'test', durationMs: 123 });
 });
+
+for (const [sdk, folder, adapter] of [[node, 'node', 'next'], [browser, 'js-browser', 'next'], [node, 'node', 'nestjs']]) {
+  test(folder + ' never infers a ' + adapter + ' wrapper version from its transport', async () => {
+    const pkg = JSON.parse(readFileSync(new URL('../sdk-' + folder + '/package.json', import.meta.url)));
+    for (const version of [undefined, '0.8.9']) {
+      sdk.init(cfg, adapter, version);
+      await sdk.captureMessage('test', { context: { sdkVersion: 'wrong', transportVersion: 'wrong' } });
+      const { context } = calls.at(-1).data;
+      assert.equal(context.sdkName, '@errtap/' + adapter);
+      assert.equal(context.sdkVersion, version);
+      assert.equal(context.transportName, pkg.name);
+      assert.equal(context.transportVersion, pkg.version);
+    }
+  });
+}

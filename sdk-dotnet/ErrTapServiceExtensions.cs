@@ -1,7 +1,16 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
+using Microsoft.Extensions.Hosting;
+
 namespace ErrTap;
+
+// Resolve the client even in hosts that use only the static facade.
+internal sealed class ErrTapLifetime(ErrTapClient client) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken) => client.FlushAsync();
+}
 
 public static class ErrTapServiceExtensions
 {
@@ -12,7 +21,9 @@ public static class ErrTapServiceExtensions
         configure(options);
         var client = new ErrTapClient(options);
         ErrTap.UseClient(client);
-        services.AddSingleton(client);
+        // Resolve through a factory so DI owns disposal and drains outstanding requests.
+        services.AddSingleton<ErrTapClient>(_ => client);
+        services.AddHostedService<ErrTapLifetime>();
         services.AddSingleton(options);
         return services;
     }

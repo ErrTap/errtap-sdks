@@ -122,7 +122,7 @@ export function configure(options, contextFn = () => ({}), extraFetchOpts = {}, 
   recentErrors = new Map();
   minuteWindows = new Map();
   delivery = createDelivery({
-    enabled: options.bufferOffline, active: () => runtime === telemetry,
+    enabled: options.bufferOffline, reserveFatal: !!scope, active: () => runtime === telemetry,
     diagnose: runtime.diagnose, retries: 2, keepaliveMaxBytes: limits.keepaliveMaxBytes,
   });
   if (telemetry.sessionId) void sendLog('info', 'errtap.session', {});
@@ -153,7 +153,7 @@ function repeatOf(payload, reference) {
   const key = `${payload.type}|${payload.message}|${String(payload.stacktrace ?? '').slice(0, 1000)}`;
   const now = Date.now();
   const last = recentErrors.get(key);
-  if (last && now - last.at < limits.dedupeMs) return last.reference;
+  if (last?.reference.id && now - last.at < limits.dedupeMs) return last.reference;
   recentErrors.delete(key); // re-insert so the map stays in recency order
   recentErrors.set(key, { at: now, reference });
   if (recentErrors.size > 200) recentErrors.delete(recentErrors.keys().next().value);

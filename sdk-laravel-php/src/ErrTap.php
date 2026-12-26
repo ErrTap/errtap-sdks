@@ -15,7 +15,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.4.3';
+    public const VERSION = '0.4.4';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -215,7 +215,7 @@ class ErrTap
         return min(60, $max);
     }
 
-    private static function paused(string $key, float $now): bool
+    private static function pauseDeadline(string $key): float
     {
         $until = self::$pausedUntil[$key] ?? 0;
         // Optional configured Laravel cache store shares the pause across PHP-FPM
@@ -227,7 +227,7 @@ class ErrTap
             }
         } catch (Throwable $ignored) {
         }
-        return $until > $now;
+        return $until;
     }
 
     private static function pause(string $key, float $now, int $seconds): void
@@ -280,11 +280,44 @@ class ErrTap
         self::$defer = $defer;
     }
 
+    /** @var array<string,float> One shared cache lookup per endpoint per batch. */
+    private static array $deferredWindows = [];
+
+    private static function enqueue(string $url, string $body): void
+    {
+        $key = self::cooldownKey($url, 'DSN ' . self::$cfg['dsn']);
+        // Delivery rechecks the shared window in case another worker was limited.
+        $until = self::$deferredWindows[$key] ??= self::pauseDeadline($key);
+        if (max($until, self::$pausedUntil[$key] ?? 0) > self::clock()) {
+            self::diagnostic('paused', 429);
+            return;
+        }
+        $error = self::$cfg['endpoint'];
+        if ($url === $error && count(self::$outbox) >= self::OUTBOX_MAX) {
+            foreach (self::$outbox as $i => $entry) {
+                if ($entry['url'] !== $error) {
+                    unset(self::$outbox[$i]);
+                    self::diagnostic('evicted_for_error');
+                    break;
+                }
+            }
+        }
+        if (count(self::$outbox) >= self::OUTBOX_MAX) {
+            self::diagnostic('buffer_full');
+            return;
+        }
+        self::$outbox[] = ['url' => $url, 'body' => $body];
+    }
+
     /** Send everything held by deferSends(). Safe to call more than once. */
     public static function flush(): void
     {
         $pending = self::$outbox;
+        // Stable sort keeps FIFO order within each priority on PHP 8+.
+        $error = self::$cfg['endpoint'] ?? null;
+        usort($pending, static fn ($a, $b) => ($b['url'] === $error) <=> ($a['url'] === $error));
         self::$outbox = [];
+        self::$deferredWindows = [];
         $deadline = microtime(true) + self::FLUSH_BUDGET_SECONDS;
         foreach ($pending as $event) {
             if (microtime(true) >= $deadline) {
@@ -348,6 +381,7 @@ class ErrTap
     {
         self::$queryCounts = [];
         self::$outbox = [];
+        self::$deferredWindows = [];
         $dsn = $options['dsn'] ?? '';
         $endpoint = $options['endpoint'] ?? null;
         $resolved = self::resolveDsn($dsn, $endpoint);
@@ -397,11 +431,7 @@ class ErrTap
             return null;
         }
         if (self::$defer && $auth === null) {
-            if (count(self::$outbox) < self::OUTBOX_MAX) {
-                self::$outbox[] = ['url' => $url, 'body' => $body];
-            } else {
-                self::diagnostic('buffer_full');
-            }
+            self::enqueue($url, $body);
             return null;
         }
         $response = self::deliver($url, $body, microtime(true) + self::FLUSH_BUDGET_SECONDS, $auth);
@@ -589,11 +619,7 @@ class ErrTap
             return;
         }
         if (self::$defer) {
-            if (count(self::$outbox) < self::OUTBOX_MAX) {
-                self::$outbox[] = ['url' => $url, 'body' => $body];
-            } else {
-                self::diagnostic('buffer_full');
-            }
+            self::enqueue($url, $body);
             return;
         }
         self::deliver($url, $body, microtime(true) + self::FLUSH_BUDGET_SECONDS);
@@ -608,7 +634,7 @@ class ErrTap
         }
         $authorization = $authorization ?? 'DSN ' . $cfg['dsn'];
         $cooldownKey = self::cooldownKey($url, $authorization);
-        if (self::paused($cooldownKey, self::clock())) {
+        if (self::pauseDeadline($cooldownKey) > self::clock()) {
             self::diagnostic('paused', 429);
             return null;
         }

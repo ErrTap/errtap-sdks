@@ -200,11 +200,18 @@ public sealed class ErrTapClient : IDisposable
 
     public void CaptureException(Exception exception, IDictionary<string, object?>? extra = null)
     {
+        if (!Enabled) return;
+        var type = exception.GetType().Name;
+        string message;
+        string trace;
+        // Both accessors can run user code on custom exception types.
+        try { message = exception.Message; } catch { message = type; }
+        try { trace = exception.ToString() ?? type; } catch { trace = type; }
         var payload = new Dictionary<string, object?>
         {
-            ["message"] = string.IsNullOrEmpty(exception.Message) ? exception.GetType().Name : Truncate(exception.Message, 2000),
-            ["type"] = exception.GetType().Name,
-            ["stacktrace"] = Truncate(exception.ToString(), 50000),
+            ["message"] = string.IsNullOrEmpty(message) ? type : Truncate(message, 2000),
+            ["type"] = type,
+            ["stacktrace"] = Truncate(trace, 50000),
         };
         Merge(payload, extra);
         SendError(payload);

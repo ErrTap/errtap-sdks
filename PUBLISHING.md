@@ -1,20 +1,20 @@
 # ErrTap SDK release runbook
 
-## Verified releases on 26 December 2026
+## Patch releases prepared on 26 December 2026
 
-| Package | Previous | Published | Changes |
+| Package | Published | Prepared | Changes |
 |---|---|---|---|
-| errtap/laravel | 0.4.2 | 0.4.3 | Shared cooldown coordination, quota rechecks and diagnostics |
-| @errtap/browser | 0.6.1 | 0.6.2 | One-hour quota recheck, offline queue survives short outages, repeats keep their feedback link, no tracing loop |
-| @errtap/node | 0.5.1 | 0.5.2 | One-hour quota recheck, offline queue survives short outages, crashes bypass the queue, no tracing loop |
-| @errtap/nestjs | 0.5.1 | 0.5.2 | Requires Node SDK ^0.5.2 |
-| @errtap/next | 0.6.1 | 0.6.2 | Requires browser ^0.6.2 and Node SDK ^0.5.2 |
-| @errtap/react-native | 0.5.3 | 0.5.4 | One-hour quota recheck, offline queue survives short outages, quota replies do not use up a stored crash's attempts |
-| ErrTap (.NET) | 0.3.0 | 0.3.1 | One-hour quota recheck and continued delivery when `GetContext` throws |
+| errtap/laravel | 0.4.3 | 0.4.4 | Skip paused logs and prioritize exceptions during deferred delivery |
+| @errtap/browser | 0.6.2 | 0.6.3 | Clear rejected feedback links and prioritize errors in the offline buffer |
+| @errtap/node | 0.5.2 | 0.5.3 | Reserve capacity for a fatal report under load |
+| @errtap/nestjs | 0.5.2 | 0.5.3 | Report the wrapper version separately and require Node SDK ^0.5.3 |
+| @errtap/next | 0.6.2 | 0.6.3 | Report the wrapper version separately and require Browser ^0.6.3 and Node SDK ^0.5.3 |
+| @errtap/react-native | 0.5.4 | 0.5.5 | Preserve saved crashes during congestion and isolate legacy retry delays |
+| ErrTap (.NET) | 0.3.1 | 0.3.2 | Flush on host shutdown and preserve exceptions when formatting fails |
 
 ## 1. Verify and publish
 
-This release is complete. Run `bash scripts/publish-sdk-patches.sh --verify` to check it again. For a new release, update the targets and reviewed artifact hashes before publishing. Run only one publisher at a time. npm may accept an upload before its version appears in the registry.
+Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
 
 Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24.9+, PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
@@ -26,13 +26,13 @@ bash scripts/publish-sdk-patches.sh --publish
 bash scripts/publish-sdk-patches.sh --verify
 ```
 
-Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js and React Native in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.3.1` starts the NuGet workflow and the script waits for indexing.
+Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js and React Native in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.3.2` starts the NuGet workflow and the script waits for indexing.
 
 If approval, indexing or authentication interrupts the run, inspect the registry and GitHub Actions. Finish any requested npm approval. Rerun from the same checkout. Existing releases with matching contents are skipped. Never move a published tag. If the NuGet tag exists and the workflow failed, repair the failure and rerun the original workflow on the release tag. Inspect package contents on a mismatch and use a new reviewed version for corrections.
 
 ## 2. Check consumers
 
-Install the exact versions above in a disposable or staging consumer. Save its previous lockfile. Keep synthetic events out of production.
+Install the prepared versions above in a disposable or staging consumer. Save its previous lockfile. Keep synthetic events out of production.
 
 1. Check SDK identity, release and environment on an error and log in the intended project. Confirm both records in the dashboard after worker processing.
 2. Run two simultaneous server requests through `withRequest` or `requestMiddleware`. Await each capture, then verify feedback attaches only within that request. Outside a scope, supply an explicit event ID if linking is required. Verify feedback URLs exclude query and fragment data.

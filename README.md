@@ -16,7 +16,7 @@ The [React Native SDK](./sdk-react-native#install) supports URL DSNs on runtimes
 
 Already using a Sentry SDK? Point it at your ErrTap DSN. See [Sentry SDKs](https://docs.errtap.com/platforms/sentry-sdks).
 
-The versions above are published on npm, Packagist and NuGet. In **Project settings → SDK health**, compare versions reported by your applications with the registry releases. Maintainers can follow the [release runbook](PUBLISHING.md).
+Package source can be ahead of the registries while a release is being tested. The versions above are published on npm, Packagist and NuGet. In **Project settings → SDK health**, compare versions reported by your applications with the registry releases. Maintainers can follow the [release runbook](PUBLISHING.md).
 
 ## What each SDK covers
 

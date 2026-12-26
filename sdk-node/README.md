@@ -2,7 +2,7 @@
 
 Node.js SDK for [ErrTap](https://www.errtap.com). Captures uncaught exceptions and unhandled promise rejections, and sends handled errors, structured logs and user feedback. No dependencies.
 
-- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source v0.5.2)
+- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source v0.5.3)
 - Docs: [docs.errtap.com/platforms/nodejs](https://docs.errtap.com/platforms/nodejs)
 - Framework wrappers built on this package: [`@errtap/nestjs`](../sdk-nestjs), [`@errtap/next`](../sdk-next) (server side)
 
@@ -193,7 +193,9 @@ Delivery counters are available from 0.5.1. The retry behavior below applies fro
 | `scrubSensitive` | Set to `true` to mask common password, token, key, cookie and authorization fields and strip queries and fragments from URL fields. Scrubbing runs before and after `beforeSend`. Free text, stack traces and email addresses may still contain personal data. |
 | `onDiagnostic` | Receive `{kind, outcome, status}` locally. For example, watch for `rejected`, `rate_limited`, `filtered` and `buffered`. Avoid sending these callbacks back through ErrTap. Accepted means queued. |
 | `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
-| `bufferOffline` | Keep up to 20 errors and logs in memory. When full, the buffer drops the next event it cannot send. Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+| `bufferOffline` | Keep up to 20 errors and logs in memory. When full, an incoming error can displace the oldest waiting log (`evicted_for_error`). Otherwise the new event is dropped (`buffer_full`). Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
+
+Errors and logs retry independently, so a slow log request cannot stall error delivery. The SDK reserves one of the 100 error request slots for a fatal crash.
 
 Buffered sends keep their original keys. New events can overtake a failed event. New arrivals trigger retries of eligible buffered items with exponential backoff and jitter up to one minute. An explicit `flush()` skips this local delay and still respects server pauses. The SDK checks expiry on retry and drops events after one hour, or once the server has answered four send rounds over at least ten minutes. Rounds that never reach the server do not count.
 

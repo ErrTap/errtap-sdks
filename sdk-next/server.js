@@ -15,7 +15,7 @@ import {
  * @param {import('@errtap/node').ErrTapOptions} options
  */
 export function init(options) {
-  return nodeInit({ exitOnFatal: false, ...options }, 'next');
+  return nodeInit({ exitOnFatal: false, ...options }, 'next', '0.6.3');
 }
 
 /**

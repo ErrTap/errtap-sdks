@@ -41,12 +41,14 @@ test('a fatal crash waits for its report before React Native ends the app', asyn
 
 test('the wait is bounded when the network hangs', async () => {
   order.length = 0;
-  globalThis.fetch = () => new Promise(() => {});
+  const gate = Promise.withResolvers();
+  globalThis.fetch = () => gate.promise;
   init();
   const t0 = Date.now();
   installed(new Error('fatal offline'), true);
   while (!order.includes('previous:true')) await tick(50);
   const waited = Date.now() - t0;
+  gate.resolve({ ok: true, status: 202 });
   assert.ok(waited >= 1900 && waited < 3000, `handed off after ${waited}ms`);
 });
 
@@ -114,7 +116,7 @@ test('fields are cut to the backend DTO caps so the event is not rejected', asyn
   assert.equal(log.message.length, 8192); // LogEventDto.message
   assert.equal(error.message.length, 2000); // ErrorEventDto.message
   assert.ok(error.stacktrace.length <= 50_000);
-  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.4' }); // over the 32KB metadata cap
+  assert.deepEqual(error.context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.5' }); // over the 32KB metadata cap
   assert.equal(fallback.truncated, true);
   assert.ok(fallback.message.length <= 2000);
   assert.ok(fallback.environment.length <= 100);
@@ -136,7 +138,7 @@ test('without TextEncoder, non-ASCII context is still measured in UTF-8 bytes', 
     // well under the cap: the SDK also adds breadcrumbs to context
     sdk.captureMessage('under', { context: { notes: '中'.repeat(4_000) } });
     await tick(20);
-    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.4' }); // 36,000 bytes > 32KB
+    assert.deepEqual(bodies[0].context, { sdkName: '@errtap/react-native', sdkVersion: '0.5.5' }); // 36,000 bytes > 32KB
     assert.equal(bodies[1].context.notes.length, 4_000); // 12,000 bytes fits
   } finally {
     globalThis.TextEncoder = encoder;
@@ -165,7 +167,10 @@ test('new app sessions carry protected identity, breadcrumbs and context, then f
   offline = false;
   await sdk.flush();
   assert.equal(calls.length, 4);
-  assert.equal(calls[3].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key']);
+  for (const original of calls.slice(0, 2)) {
+    const replay = calls.slice(2).find(call => call.data.message === original.data.message);
+    assert.equal(replay.headers['Idempotency-Key'], original.headers['Idempotency-Key']);
+  }
 });
 
 test('stored fatal retains the retry window and key across launches, then flushes once', async t => {
@@ -327,4 +332,72 @@ test('malformed DSNs and overrides disable delivery and issue one generic warnin
   for (const call of warn.mock.calls) {
     assert.deepEqual(call.arguments, ['[ErrTap] Invalid DSN. Error reporting is off.']);
   }
+});
+
+test('legacy unclassified delays stay local to the stored crash after upgrade', async t => {
+  let now = 10_000;
+  t.mock.method(Date, 'now', () => now);
+  const storage = memoryStorage();
+  storage.map.set('errtap:pending-fatal', JSON.stringify({
+    key: 'et_test', endpoint: 'https://example.test/ingest/error', id: 'old',
+    body: JSON.stringify({ message: 'old crash' }), retryAt: now + 6 * 86400_000, createdAt: now, attempts: 1,
+  }));
+  const sent = [];
+  globalThis.fetch = async (_, req) => {
+    sent.push(req.headers['Idempotency-Key']);
+    return { ok: true, status: 202 };
+  };
+  init({ storage });
+  await sdk.flush();
+  now += 5 * 86400_000;
+  await sdk.flush();
+  sdk.captureMessage('new');
+  await tick(10);
+  assert.equal(sent.length, 1);
+  assert.notEqual(sent[0], 'old');
+  assert.equal(storage.map.size, 1);
+  now += 86400_000;
+  await sdk.flush();
+  assert.equal(sent[1], 'old');
+  assert.equal(storage.map.size, 0);
+});
+
+test('fatal capture has a reserved slot and busy flushes never exhaust the saved attempt budget', async () => {
+  const storage = memoryStorage();
+  const gate = Promise.withResolvers();
+  const sent = [];
+  globalThis.fetch = async (_, req) => {
+    sent.push(req.headers['Idempotency-Key']);
+    return gate.promise;
+  };
+  init({ storage });
+  await sdk.flush();
+  for (let i = 0; i < 100; i++) sdk.captureMessage(String(i));
+  assert.equal(sent.length, 99);
+  installed(Error('fatal'), true);
+  await tick(10);
+  assert.equal(sent.length, 100);
+  installed(Error('new fatal'), true);
+  for (let i = 0; i < 5; i++) await sdk.flush();
+  const pending = JSON.parse(storage.map.get('errtap:pending-fatal'));
+  assert.equal(sent.length, 100);
+  assert.equal(pending.attempts, 0);
+  assert.equal(JSON.parse(pending.body).message, 'new fatal');
+  gate.resolve({ ok: true, status: 202 });
+  await tick(10);
+  await sdk.flush();
+  assert.equal(sent.length, 101);
+  assert.equal(sent.at(-1), pending.id);
+  assert.equal(storage.map.size, 0);
+});
+
+test('four genuine failed attempts remove the stored crash', async () => {
+  const storage = memoryStorage();
+  let attempts = 0;
+  globalThis.fetch = async () => { attempts++; throw Error('offline'); };
+  init({ storage });
+  installed(Error('crash'), true);
+  for (let i = 0; i < 5; i++) await sdk.flush();
+  assert.equal(attempts, 4);
+  assert.equal(storage.map.size, 0);
 });

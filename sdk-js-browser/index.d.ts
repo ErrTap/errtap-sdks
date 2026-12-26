@@ -6,7 +6,7 @@ export interface Span {
 }
 export interface Diagnostic {
   kind: 'error' | 'log' | 'feedback' | 'vitals';
-  outcome: 'accepted' | 'buffered' | 'buffer_full' | 'busy' | 'filtered' | 'hook_failed'
+  outcome: 'accepted' | 'buffered' | 'buffer_full' | 'evicted_for_error' | 'busy' | 'filtered' | 'hook_failed'
     | 'attempt_limit' | 'expired' | 'retry_window_exceeded'
     | 'paused' | 'rate_limited' | 'rejected' | 'suppressed' | 'unavailable';
   status?: number;

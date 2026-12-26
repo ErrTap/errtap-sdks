@@ -96,3 +96,22 @@ test('a crash is reported ahead of a stuck offline queue', async () => {
     server.close();
   }
 });
+
+test('a saturated error transport keeps one slot for the crash', async () => {
+  const { code, stderr } = await runChild(`
+    const { captureMessage } = await import(${JSON.stringify(SDK)});
+    let normal = 0;
+    globalThis.fetch = async (_, request) => {
+      if (JSON.parse(request.body).message === 'CRASH') {
+        console.error('sent fatal after ' + normal);
+        return { ok: true, status: 202 };
+      }
+      normal++;
+      return new Promise(() => {});
+    };
+    for (let i = 0; i < 100; i++) void captureMessage(String(i));
+    setTimeout(() => { throw Error('CRASH'); }, 0);
+  `, { port: 12345 });
+  assert.equal(code, 1);
+  assert.match(stderr, /sent fatal after 99/);
+});

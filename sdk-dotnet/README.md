@@ -2,7 +2,7 @@
 
 ASP.NET Core SDK for [ErrTap](https://www.errtap.com). Middleware that reports unhandled exceptions, a client for manual capture and structured logs, and a static facade for code outside dependency injection. No dependencies beyond the ASP.NET Core shared framework.
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.3.1)
+- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.3.2)
 - Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
 
 ## Install
@@ -108,6 +108,8 @@ ErrTap.ErrTap.CaptureMessage("worker started");
 // sends are asynchronous; wait for them before a short-lived process exits
 await ErrTap.ErrTap.FlushAsync();
 ```
+
+Starting with 0.3.2, the host drains pending sends on shutdown. The middleware preserves the original exception even when custom formatting throws. The event falls back to the exception type if the message or stack cannot be formatted.
 
 `ErrTapClient` also accepts your own `HttpClient`, and disposing the client flushes pending sends.
 
