@@ -4,6 +4,8 @@
 
 | Package | Previous | Published | Changes |
 |---|---|---|---|
+| errtap/laravel | 0.4.4 | 0.5.0 | Capture throw sites, controller actions, route templates and failed job context |
+| github.com/ErrTap/errtap-sdks/sdk-go | 0.1.0 | 0.2.0 | Report capture and panic locations, route templates and worker context. Omit raw paths |
 | errtap/laravel | 0.4.3 | 0.4.4 | Skip paused logs and prioritize exceptions during deferred delivery |
 | @errtap/browser | 0.6.2 | 0.6.3 | Clear rejected feedback links and prioritize errors in the offline buffer |
 | @errtap/node | 0.5.2 | 0.5.3 | Reserve capacity for a fatal report under load |

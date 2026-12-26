@@ -37,9 +37,9 @@ The wizard detects your framework, connects your project and installs the SDK. R
 | [`@errtap/next`](./sdk-next) | Next.js 13+ | 0.7.0 | `npm install @errtap/next@0.7.0` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
 | [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.3 | `npm install @errtap/nestjs@0.5.3` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
 | [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+ / Expo | 0.5.5 | `npm install @errtap/react-native@0.5.5` | [React Native](https://docs.errtap.com/platforms/react-native) |
-| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.4.4 | `composer require errtap/laravel:0.4.4` | [Laravel](https://docs.errtap.com/platforms/laravel) |
+| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.5.0 | `composer require errtap/laravel:0.5.0` | [Laravel](https://docs.errtap.com/platforms/laravel) |
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.2 | `dotnet add package ErrTap --version 0.3.2` | [.NET](https://docs.errtap.com/platforms/dotnet) |
-| [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.1.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.1.0` | [Go](https://docs.errtap.com/platforms/go) |
+| [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.2.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0` | [Go](https://docs.errtap.com/platforms/go) |
 
 Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12+.
 
