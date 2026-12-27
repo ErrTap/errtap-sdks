@@ -38,10 +38,10 @@ export function linkMaps(chunks, maps) {
  * files share a basename. Next names a server map after its file. Returns undefined for maps
  * with nothing to show: entry stubs, the bundler runtime and chunks holding only dependencies.
  */
-export function serverFile(path, map) {
+export function serverFile(path, map, parsed) {
   let own;
   try {
-    const { sources = [], sections = [] } = JSON.parse(map);
+    const { sources = [], sections = [] } = parsed ?? JSON.parse(map);
     own = [sources, ...sections.map((s) => s.map?.sources ?? [])]
       .flat()
       .some((s) => s && !/node_modules\/|\[turbopack\]/.test(s));

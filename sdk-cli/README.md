@@ -104,7 +104,7 @@ Use `--entry path` for a custom JS or TS entry outside Next.js. Review the chang
 
 ## Build and upload
 
-Setup enables server maps for Next.js 15 builds using the default Webpack compiler. Explicit `--webpack`, `--turbo` and `--turbopack` flags take precedence. Browser chunk names must be unique across directories.
+Setup enables server maps for Next.js 15 builds using the default Webpack compiler. Explicit `--webpack`, `--turbo` and `--turbopack` flags take precedence. Use a new release when a rebuild changes a map. An identical upload can be retried safely. Browser chunk names must be unique across directories.
 
 For Next.js and Vite, `--sourcemaps` enables map output in a new or simple config and adds an npm postbuild command or chains the uploader to the build script for pnpm, Yarn and Bun. Check existing configs when prompted. Next.js needs `productionBrowserSourceMaps: true` and Webpack needs `experimental.serverSourceMaps: true` for server maps. Vite needs `build.sourcemap: 'hidden'`. The generated hooks expect the default output paths. If the build runs directly, run the upload explicitly afterwards.
 

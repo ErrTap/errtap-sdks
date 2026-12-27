@@ -31,11 +31,15 @@ function validMap(map) {
     : Array.isArray(map.sources) && typeof map.mappings === 'string');
 }
 
-async function readMap(path, text) {
-  text ??= await readFile(path, 'utf8');
+async function readMap(path, serverPath) {
+  const text = await readFile(path, 'utf8');
   try {
     const parsed = JSON.parse(text);
-    if (validMap(parsed)) return mapInfo(path, text, parsed);
+    if (validMap(parsed)) {
+      if (!serverPath) return mapInfo(path, text, parsed);
+      const server = serverFile(serverPath, text, parsed);
+      return server && { filename: server.filename, ...mapInfo(path, text, parsed) };
+    }
   } catch { /* report the path without echoing source contents */ }
   throw new Error('Invalid v3 source map at ' + path);
 }
@@ -63,10 +67,8 @@ async function collect(input, options) {
   if (next) {
     const serverPaths = (await buildFiles(join(path, 'server'))).filter(file => file.endsWith('.map'));
     for (const file of serverPaths) {
-      const text = await readFile(file, 'utf8');
-      const info = await readMap(file, text);
-      const server = serverFile(relative(path, file), text);
-      if (server) files.push({ filename: server.filename, ...info });
+      const server = await readMap(file, relative(path, file));
+      if (server) files.push(server);
     }
   }
   if (!files.length) throw new Error('No JavaScript source maps found. Enable source maps and build first.');
