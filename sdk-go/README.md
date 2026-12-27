@@ -32,7 +32,7 @@ package main
 
 import (
     "context"
-    "errors"
+    "fmt"
     "log"
     "log/slog"
     "os"
@@ -58,7 +58,7 @@ func main() {
         Context: errtap.Fields{"requestId": "local-checkout"},
     })
     client.Log(ctx, slog.LevelInfo, "checkout started", errtap.Fields{"items": 2})
-    client.CaptureError(ctx, errors.New("example checkout failure"))
+    client.CaptureError(ctx, fmt.Errorf("checkout: %w", context.DeadlineExceeded))
 
     shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
     defer cancel()
@@ -69,7 +69,9 @@ func main() {
 }
 ```
 
-Check **Issues** for the error and **Logs** for the checkout message. `CaptureError` ignores nil and records the stack at the point of capture. `CaptureMessage(ctx, message)` creates an issue without a stack. Use `Log` with a `log/slog` level for messages that should only appear in Logs.
+Open the newest event in **Issues**. **Where this happened** should show the `CaptureError` call and **Why this happened** should say “The operation exceeded its context deadline.” Check **Logs** for the checkout message. Remove the example calls before deployment.
+
+`CaptureError` ignores nil and records the stack at the point of capture. `CaptureMessage(ctx, message)` creates an issue without a stack. Use `Log` with a `log/slog` level for messages that should only appear in Logs.
 
 ## HTTP and panic reporting
 
@@ -97,9 +99,18 @@ Escaping panics are reported and rethrown with their original value. Place exist
 
 ## Why this happened
 
-From v0.3.0, `CaptureError` and `Recover` send a safe title and, when recognized, a code in `context.errtapCause`. ErrTap checks up to 16 errors, following wrapped and joined errors. For example, a wrapped `context.DeadlineExceeded` shows that the operation exceeded its deadline. A plain custom error may have no known cause. For custom reporters, `errtap.ErrorCause(err)` returns a known code or an empty string.
+From v0.3.0, `CaptureError` and `Recover` inspect up to 16 errors, following wrapped and joined errors. ErrTap reports the first recognized cause. Pass the error itself or wrap it with `fmt.Errorf("load order: %w", err)`. Converting it to a string loses the connection to the underlying error.
 
-**Upgrade change.** Filters that match the original message should use `Event.Type` or `Event.Context["errtapCause"]`. The original error or panic text stays local unless you set `IncludeErrorMessages: true` in `errtap.Options`. It can expose credentials, query text or personal data. Review explicit messages, logs, scope and hooks separately. Rebuild and redeploy the service after updating.
+| Error | `context.errtapCause` | Meaning |
+| --- | --- | --- |
+| `context.DeadlineExceeded` | `deadline` | The operation exceeded its deadline. |
+| `context.Canceled` | `canceled` | The context was canceled. The cause code alone cannot identify the caller. |
+| `sql.ErrNoRows` | `no_rows` | The query expected a row and found none. |
+| `syscall.ECONNREFUSED` | `connection_refused` | The destination refused the connection. |
+
+For a custom reporter, `errtap.ErrorCause(err)` returns the code or an empty string. A plain `errors.New` value generally has no recognized cause. [Read the evidence on an issue](https://docs.errtap.com/concepts/errors#laravel-and-go-error-details).
+
+**Upgrading from v0.2.0 or earlier** · Error and panic text stays local by default. Update `BeforeSend` filters to check `event.Type` or `event.Context["errtapCause"]`. Rebuild and redeploy every service and worker. Setting `IncludeErrorMessages: true` in `errtap.Options` can expose credentials or personal data. Review explicit messages, logs and scope separately.
 
 ## Where this happened
 

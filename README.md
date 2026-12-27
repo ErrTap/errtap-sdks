@@ -62,6 +62,17 @@ The [React Native SDK](./sdk-react-native#install) accepts URL DSNs on runtimes 
 
 </details>
 
+## Find the cause of a Laravel or Go error
+
+In **Issues**, open an issue and select an event. **Where this happened** shows the application frame and any route or job details. **Why this happened** explains the available evidence for that event. Two events in the same issue can have different causes.
+
+| SDK | What to capture | Example |
+| --- | --- | --- |
+| [Laravel 0.6.0+](./sdk-laravel-php#why-this-happened) | Pass the exception to `captureException`. Refresh cached configuration and restart workers after upgrading. | A failed HTTP response with status 429 produces `http_429`. |
+| [Go 0.3.0+](./sdk-go#why-this-happened) | Pass the original error to `CaptureError` near the failure. Wrap it with `%w` to preserve the cause. Rebuild and redeploy. | A wrapped `context.DeadlineExceeded` produces `deadline`. |
+
+Original exception and panic text stays local by default. Preserve `context.errtapCause` in custom filters. Manual messages, logs and custom fields need their own privacy review. [Understand missing causes and older events](https://docs.errtap.com/concepts/errors#laravel-and-go-error-details).
+
 ## Capture a browser error
 
 Copy your DSN from **Project settings → Client keys** in the [dashboard](https://app.errtap.com). Initialize the SDK once, then capture exceptions that your application handles.
@@ -89,6 +100,7 @@ All eight SDKs support manual error capture, structured logs, operation spans, c
 | Feature | Browser | Node.js | Next.js | NestJS | React Native | Laravel | .NET | Go |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Uncaught errors | ✓ | ✓ | Client + server | Filter | ✓ | Hook | Middleware | Defer or middleware |
+| [Error locations and causes](#find-the-cause-of-a-laravel-or-go-error) | — | — | — | — | — | ✓ | — | ✓ |
 | User feedback | ✓ | ✓ | ✓ | ✓ | — | — | — | — |
 | Web Vitals | ✓ | — | Client | — | — | — | — | — |
 | Source maps | curl | curl | Uploader | curl | Uploader | — | — | — |

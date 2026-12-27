@@ -20,22 +20,11 @@ The service provider is auto-discovered. Add your DSN to `.env`:
 ```dotenv
 ERRTAP_DSN=https://et_<key>@<host>/<project>
 ERRTAP_SCRUB_SENSITIVE=true
+ERRTAP_INCLUDE_EXCEPTION_MESSAGES=false
 ERRTAP_RELEASE=1.4.3   # optional, used for release health and regression detection
 ```
 
 Copy the DSN from **Project settings → Client keys**.
-
-## Why this happened
-
-From v0.6.0, `captureException` checks up to eight linked exceptions for a recognized cause. ErrTap can show an HTTP failure status, database constraint, RPC error or process exit status without copying response bodies, SQL, process commands or output. Custom reporters can call `\ErrTap\ExceptionCause::from($exception)` and retain `context.errtapCause` in their filters. An unrecognized exception may have no cause code.
-
-**Upgrade change.** Automatic exception and queue failure messages use safe titles. Update filters that depend on the original text. Enabling `ERRTAP_INCLUDE_EXCEPTION_MESSAGES=true` (or setting `includeExceptionMessages` to boolean true in PHP) can expose private data even when field scrubbing is enabled. Review manual messages, SQL monitoring, logs, metadata and hooks separately. Refresh cached configuration and restart workers.
-
-## Where this happened
-
-From v0.5.0, `captureException` starts with the exception file and line, followed by callers. The stack omits argument values. The service provider supplies the matched method, route template and controller action for HTTP requests, and associates failed queue jobs with their exception, even with queue monitoring disabled. No additional reporting hook is needed if your existing handler already calls `captureException`.
-
-Set `ERRTAP_REPOSITORY=owner/repository` and `ERRTAP_RELEASE` to a full commit SHA for GitHub links. Use `ERRTAP_SOURCE_PREFIX` for a repository subdirectory. Refresh cached configuration and restart workers after changes. If you replace the default context callback, call `ErrTap::routeContext(request())` inside your HTTP callback to keep the route fields. A custom filter must preserve the corresponding context keys.
 
 ## Quick start
 
@@ -57,6 +46,42 @@ use Illuminate\Foundation\Configuration\Exceptions;
 $this->reportable(fn (Throwable $e) => \ErrTap\ErrTap::captureException($e));
 ```
 
+## Where this happened
+
+From v0.5.0, `captureException` starts with the exception file and line, followed by callers. The stack omits argument values. The service provider supplies the matched method, route template and controller action for HTTP requests, and associates failed queue jobs with their exception, even with queue monitoring disabled. No additional reporting hook is needed if your existing handler already calls `captureException`.
+
+Set `ERRTAP_REPOSITORY=owner/repository` and `ERRTAP_RELEASE` to a full commit SHA for GitHub links. Use `ERRTAP_SOURCE_PREFIX` for a repository subdirectory. Refresh cached configuration and restart workers after changes. If you replace the default context callback, call `ErrTap::routeContext(request())` inside your HTTP callback to keep the route fields. A custom filter must preserve the corresponding context keys.
+
+## Why this happened
+
+From v0.6.0, `captureException` checks up to eight linked exceptions. Pass the original exception to the SDK. An existing `captureException` hook is enough. A call to `captureMessage` with the exception text loses the exception chain and may leak private data.
+
+| Failure | `context.errtapCause` | What the issue shows |
+| --- | --- | --- |
+| HTTP client receives 429 | `http_429` | HTTP 429 · Too many requests |
+| Duplicate database key | `duplicate_key` | A write conflicted with an existing unique key. |
+| Twirp returns `not_found` | `rpc_not_found` | The remote service could not find the requested resource. |
+| External process exits with 17 | `process_exit_17` | The external process exited with status 17. |
+
+### Check a cause locally
+
+Run this PHP snippet from the root of a Laravel app with the SDK installed. It creates a response in memory and prints `http_429`. It needs no DSN and sends no requests.
+
+```php
+<?php
+require 'vendor/autoload.php';
+
+$response = new \Illuminate\Http\Client\Response(
+    new \GuzzleHttp\Psr7\Response(429)
+);
+$exception = new \Illuminate\Http\Client\RequestException($response);
+echo \ErrTap\ExceptionCause::from($exception), PHP_EOL;
+```
+
+To check delivery, open a recent exception in **Issues → All events** and look for **Why this happened**. A custom reporter can use `\ErrTap\ExceptionCause::from($exception)` and omit `context.errtapCause` when the result is `null`. [Read the evidence on an issue](https://docs.errtap.com/concepts/errors#laravel-and-go-error-details).
+
+**Upgrading from v0.5.0 or earlier** · Automatic exception and queue failure messages now use safe titles. Review filters that match message text and preserve `context.errtapCause` in `beforeSend`. Refresh cached configuration and restart long-running workers. Leave `ERRTAP_INCLUDE_EXCEPTION_MESSAGES` off unless you have reviewed the contents. Field scrubbing cannot reliably remove private data from free text. Check manual messages, SQL monitoring, logs and custom metadata separately.
+
 ## Configuration
 
 Settings are read through `config('errtap.*')`, so they keep working after `php artisan config:cache`. To edit the config file directly, publish it:
@@ -71,6 +96,10 @@ php artisan vendor:publish --tag=errtap-config
 | `ERRTAP_ENDPOINT` | `endpoint` | derived from the DSN | Ingest URL override, e.g. `https://<host>/ingest/error`. Required for a bare key |
 | `ERRTAP_ENV` | `environment` | `APP_ENV`, then `production` | Environment name |
 | `ERRTAP_RELEASE` | `release` | none | Release identifier |
+| `ERRTAP_INCLUDE_EXCEPTION_MESSAGES` | `include_exception_messages` | `false` | Opt in to original exception text in issues and queue failures. This can expose private data. |
+| `ERRTAP_SCRUB_SENSITIVE` | `scrub_sensitive` | `false` | Redact common credential fields and strip URL parameters on errors and logs. |
+| `ERRTAP_REPOSITORY` | `repository` | none | GitHub `owner/repository`. Use a full commit SHA for `ERRTAP_RELEASE` to link to the deployed source. |
+| `ERRTAP_SOURCE_PREFIX` | `source_prefix` | none | Repository subdirectory for the Laravel app, such as `services/api`. |
 | `ERRTAP_DB_MONITOR` | `db_monitor` | `true` | Report slow queries and N+1 queries |
 | `ERRTAP_SLOW_QUERY_MS` | `slow_query_ms` | `500` | Queries at or above this duration are reported |
 | `ERRTAP_N1_THRESHOLD` | `n1_threshold` | `10` | Identical SQL run this many times in one request or job is reported as N+1 |
