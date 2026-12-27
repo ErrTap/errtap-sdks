@@ -1,5 +1,12 @@
 # ErrTap SDK release runbook
 
+## Releases verified on 27 December 2026
+
+| Package | Previous | Published | Changes |
+|---|---|---|---|
+| errtap/laravel | 0.5.0 | 0.6.0 | Report recognized exception causes and omit original exception and queue failure text by default |
+| github.com/ErrTap/errtap-sdks/sdk-go | 0.2.0 | 0.3.0 | Classify wrapped errors and panics and omit their original text by default |
+
 ## Releases verified on 26 December 2026
 
 | Package | Previous | Published | Changes |
@@ -63,7 +70,7 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## Go module
 
-Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0` on 26 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
+Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.3.0` on 27 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
 
 After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
 

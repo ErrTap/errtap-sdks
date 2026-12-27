@@ -2,13 +2,13 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. Requires PHP 8.1+ with the `curl` and `mbstring` extensions.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.6.0)
+- Package: [`errtap/laravel` v0.6.0](https://packagist.org/packages/errtap/laravel#v0.6.0)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
 
 ```bash
-composer require errtap/laravel
+composer require errtap/laravel:0.6.0
 ```
 
 **Protect sensitive data.** In 0.4.1 and later, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.

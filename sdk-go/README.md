@@ -2,13 +2,13 @@
 
 Report errors, panics, structured logs and operation timings from Go 1.22+ services and workers. The SDK uses only the standard library.
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.3.0)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go` v0.3.0](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go@v0.3.0)
 - [Go integration guide](https://docs.errtap.com/platforms/go)
 
 ## Install
 
 ```bash
-go get github.com/ErrTap/errtap-sdks/sdk-go
+go get github.com/ErrTap/errtap-sdks/sdk-go@v0.3.0
 ```
 
 The import path uses the public SDK mirror and the package name is `errtap`.
