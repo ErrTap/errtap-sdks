@@ -43,13 +43,15 @@ test('same browser/server basename uses separate keys and only browser maps are 
   await assert.rejects(exists('static/a/foo.js.map'), { code: 'ENOENT' });
 });
 
-test('browser collisions across batches stop before any upload', async t => {
+test('browser collisions across batches retain both runtime paths', async t => {
   const { add, run, exists } = await fixture(t);
   await add('static/a/foo.js.map');
   for (let i = 0; i < 51; i++) await add('static/b/' + i + '.js.map');
   await add('static/c/foo.js.map');
-  await assert.rejects(run(), { stdout: '', stderr: /Multiple maps target foo.js/ });
-  await exists('static/a/foo.js.map');
+  const { stdout } = await run();
+  assert.ok(stdout.includes('static/a/foo.js') && stdout.includes('static/c/foo.js'));
+  assert.match(stdout, /uploaded 53 sourcemaps/);
+  await assert.rejects(exists('static/a/foo.js.map'), { code: 'ENOENT' });
 });
 
 test('cleanup, discovery and receipt failures fail the build', async t => {

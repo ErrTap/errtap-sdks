@@ -63,7 +63,7 @@ async function collect(input, options) {
   if (next && !maps.length && options.delete) {
     throw new Error('No browser maps in .next/static. Enable productionBrowserSourceMaps before building.');
   }
-  const files = linkMaps(chunks, maps);
+  const files = linkMaps(chunks, maps, next ? path : undefined);
   if (next) {
     const serverPaths = (await buildFiles(join(path, 'server'))).filter(file => file.endsWith('.map'));
     for (const file of serverPaths) {

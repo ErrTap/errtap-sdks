@@ -30,7 +30,7 @@ The wizard detects your framework, connects your project and installs the SDK. R
 
 ## Choose your SDK
 
-Next.js builds can upload browser and server maps together. A browser chunk named `foo.js` and a server chunk named `server/app/foo.js` have separate keys.
+Next.js builds can upload browser and server maps together. A browser chunk named `foo.js` and a server chunk named `server/app/foo.js` have separate keys. Browser chunks that share a name keep their paths under `static/`.
 
 | Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 // GENERATED from sdk-next/upload-sourcemaps.mjs by sdk/sync.mjs
 import { createHash } from 'node:crypto';
 import { lstat, open, readFile, unlink } from 'node:fs/promises';
-import { basename, dirname, join, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 
 /**
  * Pair every map with the chunk that uses it. Turbopack names a chunk and its map
@@ -9,11 +9,17 @@ import { basename, dirname, join, sep } from 'node:path';
  * sourceMappingURL, so fall back to the debug ID and then to a shared name.
  * Keep paths and sizes only until each batch is ready to send.
  */
-export function linkMaps(chunks, maps) {
+export function linkMaps(chunks, maps, nextDir) {
   const byPath = new Map(maps.map((m) => [m.path, m]));
   let byDebugId;
   const used = new Set();
   const linked = [];
+  const counts = new Map();
+  function add(chunk, info) {
+    const filename = basename(chunk);
+    counts.set(filename, (counts.get(filename) ?? 0) + 1);
+    linked.push({ filename, chunk, ...info });
+  }
   for (const { path, text } of chunks) {
     const tail = text.slice(-2000);
     const last = (key) => [...tail.matchAll(new RegExp(`^//[#@] ${key}=(\\S+)`, 'gm'))].pop()?.[1];
@@ -26,10 +32,17 @@ export function linkMaps(chunks, maps) {
     map ||= byPath.get(`${path}.map`);
     if (!map) continue;
     used.add(map);
-    linked.push({ filename: basename(path), ...map });
+    add(path, map);
   }
   // A map no chunk claims keeps its own name, as before.
-  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), ...m });
+  for (const m of maps) if (!used.has(m)) add(m.path.replace(/\.map$/, ''), m);
+  // Next can emit several page-<hash>.js chunks under different routes.
+  // Keep the runtime chunk path for collisions, even for renamed Turbopack maps.
+  if (nextDir) {
+    for (const file of linked) {
+      if (counts.get(file.filename) > 1) file.filename = relative(nextDir, file.chunk).split(sep).join('/');
+    }
+  }
   return linked;
 }
 

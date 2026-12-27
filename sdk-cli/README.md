@@ -104,7 +104,7 @@ Use `--entry path` for a custom JS or TS entry outside Next.js. Review the chang
 
 ## Build and upload
 
-Setup enables server maps for Next.js 15 builds using the default Webpack compiler. Explicit `--webpack`, `--turbo` and `--turbopack` flags take precedence. Use a new release when a rebuild changes a map. An identical upload can be retried safely. Browser chunk names must be unique across directories.
+Setup enables server maps for Next.js 15 builds using the default Webpack compiler. Explicit `--webpack`, `--turbo` and `--turbopack` flags take precedence. Use a new release when a rebuild changes a map. An identical upload can be retried safely. Next.js browser chunks that share a name keep their paths under `static/`.
 
 For Next.js and Vite, `--sourcemaps` enables map output in a new or simple config and adds an npm postbuild command or chains the uploader to the build script for pnpm, Yarn and Bun. Check existing configs when prompted. Next.js needs `productionBrowserSourceMaps: true` and Webpack needs `experimental.serverSourceMaps: true` for server maps. Vite needs `build.sourcemap: 'hidden'`. The generated hooks expect the default output paths. If the build runs directly, run the upload explicitly afterwards.
 
@@ -128,7 +128,7 @@ npx @errtap/cli@latest sourcemaps upload build/index.map --bundle index.android.
 ```
 
 - Dry runs list the runtime filenames, validate map structure and check batch sizes without network requests or deletion. The API performs the final map parsing.
-- The CLI matches chunks by sourceMappingURL, existing debug ID or filename. The worker still needs a release and runtime filename. Keep basenames unique within a release. Next.js server maps use paths under `.next/server`. Use the composed Hermes map for React Native.
+- The CLI matches chunks by sourceMappingURL, existing debug ID or filename. The worker still needs a release and runtime filename. Outside Next.js, keep basenames unique within a release. Next.js server maps use paths under `.next/server`. Use the composed Hermes map for React Native.
 - Each request carries up to 50 maps and 10 MiB of encoded JSON. If a request fails, earlier batches may already be stored. Rerun with the same release and files to replace them.
 - `--delete` removes directory maps only after every batch is acknowledged. Point it at public build output or `.next`. It preserves Next.js server maps. Single-file uploads never delete the input. **Block deployment on failure** to avoid publishing source files.
 - `doctor` verifies the DSN and any supplied token against the same project without sending events. An explicit `--release` requires the token and a nonzero map count. To verify the actual SDK and line mapping, trigger a controlled error in a local or staging app and inspect its stored stack in Issues.

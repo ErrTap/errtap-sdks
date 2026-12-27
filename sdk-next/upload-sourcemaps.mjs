@@ -28,11 +28,17 @@ const MAX_NAME = 300;
  * sourceMappingURL, so fall back to the debug ID and then to a shared name.
  * Keep paths and sizes only until each batch is ready to send.
  */
-export function linkMaps(chunks, maps) {
+export function linkMaps(chunks, maps, nextDir) {
   const byPath = new Map(maps.map((m) => [m.path, m]));
   let byDebugId;
   const used = new Set();
   const linked = [];
+  const counts = new Map();
+  function add(chunk, info) {
+    const filename = basename(chunk);
+    counts.set(filename, (counts.get(filename) ?? 0) + 1);
+    linked.push({ filename, chunk, ...info });
+  }
   for (const { path, text } of chunks) {
     const tail = text.slice(-2000);
     const last = (key) => [...tail.matchAll(new RegExp(`^//[#@] ${key}=(\\S+)`, 'gm'))].pop()?.[1];
@@ -45,10 +51,17 @@ export function linkMaps(chunks, maps) {
     map ||= byPath.get(`${path}.map`);
     if (!map) continue;
     used.add(map);
-    linked.push({ filename: basename(path), ...map });
+    add(path, map);
   }
   // A map no chunk claims keeps its own name, as before.
-  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), ...m });
+  for (const m of maps) if (!used.has(m)) add(m.path.replace(/\.map$/, ''), m);
+  // Next can emit several page-<hash>.js chunks under different routes.
+  // Keep the runtime chunk path for collisions, even for renamed Turbopack maps.
+  if (nextDir) {
+    for (const file of linked) {
+      if (counts.get(file.filename) > 1) file.filename = relative(nextDir, file.chunk).split(sep).join('/');
+    }
+  }
   return linked;
 }
 
@@ -217,7 +230,7 @@ async function main() {
       maps.push(mapInfo(path, text, parsed));
     }
   }
-  const files = linkMaps(chunks, maps);
+  const files = linkMaps(chunks, maps, nextDir);
   const browserCount = files.length;
   // One at a time: a large app has thousands of server maps, and most are skipped.
   for (const path of serverPaths) {

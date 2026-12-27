@@ -443,3 +443,12 @@ for (const [next, flags, webpack] of [
     assert.equal(read("next.config.mjs").includes("serverSourceMaps: true"), webpack);
   });
 }
+
+test("Next browser collisions use the chunk path including renamed Turbopack maps", async t => {
+  const { env, calls, write, run } = await fixture(t);
+  write(".next/static/app/a/page.js", "//# sourceMappingURL=other.js.map");
+  write(".next/static/app/a/other.js.map", map);
+  write(".next/static/app/b/page.js.map", map.replace("app.ts", "other.ts"));
+  await run("sourcemaps upload .next", env);
+  assert.deepEqual(calls[2].body.files.map(f => f.filename).sort(), ["static/app/a/page.js", "static/app/b/page.js"]);
+});
