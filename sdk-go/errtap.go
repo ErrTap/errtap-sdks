@@ -14,7 +14,7 @@ import (
 )
 
 // Version is the SDK version included in each event.
-const Version = "0.2.0"
+const Version = "0.3.0"
 const sdkName = "github.com/ErrTap/errtap-sdks/sdk-go"
 
 // Fields is a set of JSON-compatible values.
@@ -31,6 +31,8 @@ type Options struct {
 	SourcePrefix string // Optional repository subdirectory for monorepos.
 	Tags         Fields
 	Transport    http.RoundTripper
+	// IncludeErrorMessages opts in to sending potentially sensitive error and panic text.
+	IncludeErrorMessages bool
 	// BeforeSend runs synchronously and may edit or discard an event.
 	// Return true to send. It must be concurrency-safe and must not call Client methods.
 	BeforeSend func(*Event) bool
@@ -90,11 +92,7 @@ func (c *Client) CaptureError(ctx context.Context, err error) {
 		return
 	}
 	kind := fmt.Sprintf("%T", err)
-	message := fmt.Sprint(err)
-	if message == "" {
-		message = kind
-	}
-	c.submit(ctx, &c.errors, Event{Type: kind, Message: message, Level: "error", Stacktrace: c.stack()})
+	c.submit(ctx, &c.errors, c.failure(kind, err, "error", c.stack()))
 }
 
 // CaptureMessage creates an issue without a stack trace.
@@ -107,11 +105,7 @@ func (c *Client) CaptureMessage(ctx context.Context, message string) {
 func (c *Client) Recover(ctx context.Context) {
 	if v := recover(); v != nil {
 		if c.Enabled() && v != http.ErrAbortHandler {
-			message := fmt.Sprint(v)
-			if message == "" {
-				message = "panic"
-			}
-			c.submit(ctx, &c.errors, Event{Type: "panic", Message: message, Level: "fatal", Stacktrace: c.stack()})
+			c.submit(ctx, &c.errors, c.failure("panic", v, "fatal", c.stack()))
 		}
 		panic(v)
 	}

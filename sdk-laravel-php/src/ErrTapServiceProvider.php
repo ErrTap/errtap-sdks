@@ -50,6 +50,7 @@ class ErrTapServiceProvider extends ServiceProvider
             'dsn' => $dsn,
             'environment' => config('errtap.environment', 'production'),
             'release' => config('errtap.release'),
+            'includeExceptionMessages' => config('errtap.include_exception_messages', false) === true,
             'sourceRoot' => base_path(),
             'repository' => config('errtap.repository'),
             'sourcePrefix' => config('errtap.source_prefix'),

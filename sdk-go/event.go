@@ -109,7 +109,11 @@ func (c *Client) prepare(ctx context.Context, e *Event, log bool) []byte {
 	defer func() { _ = recover() }() // A failing filter must never leak unfiltered data.
 	s, _ := ctx.Value(scopeKey{}).(Scope)
 	s.Tags = merge(c.opts.Tags, s.Tags)
+	cause, _ := e.Context["errtapCause"].(string)
 	s.Context = merge(s.Context, e.Context)
+	if !log && cause == "" {
+		delete(s.Context, "errtapCause")
+	}
 	if !log {
 		if c.opts.Repository != "" {
 			s.Context["repository"] = c.opts.Repository
@@ -126,6 +130,9 @@ func (c *Client) prepare(ctx context.Context, e *Event, log bool) []byte {
 			return nil
 		}
 		e.normalize(log)
+	}
+	if token, ok := e.Context["errtapCause"].(string); !log && (!ok || token != cause) {
+		delete(e.Context, "errtapCause")
 	}
 	if e.Message == "" {
 		return nil

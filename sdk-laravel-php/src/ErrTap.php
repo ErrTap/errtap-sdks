@@ -4,6 +4,8 @@ namespace ErrTap;
 
 use Throwable;
 
+require_once __DIR__ . '/ExceptionCause.php';
+
 /**
  * Zero-dependency ErrTap client. Sends captured exceptions to the
  * /ingest/error endpoint with `Authorization: DSN <key>`, matching the
@@ -15,7 +17,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.5.0';
+    public const VERSION = '0.6.0';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -146,6 +148,7 @@ class ErrTap
         if (!$isLog && isset($scope['user'])) $payload['user'] ??= $scope['user'];
         unset($scope['user']);
         $payload['context'] = self::IDENTITY + $payload['context'] + $scope;
+        if (!$isLog && !ExceptionCause::isValid($payload['context']['errtapCause'] ?? null)) unset($payload['context']['errtapCause']);
         try {
             $scrub = !empty(self::$cfg['scrubSensitive']);
             if ($scrub) $payload = self::scrubPayload($payload);
@@ -158,6 +161,7 @@ class ErrTap
                 if ($scrub) $payload = self::scrubPayload($payload);
             }
             $context = self::IDENTITY + (array) ($payload['context'] ?? []);
+            if (!$isLog && !ExceptionCause::isValid($context['errtapCause'] ?? null)) unset($context['errtapCause']);
             $payload['context'] = self::fitBag($context) ?? self::IDENTITY + ['php' => PHP_VERSION, 'sdk' => 'laravel'];
             foreach (['tags', 'user'] as $key) {
                 if (isset($payload[$key])) $payload[$key] = self::fitBag($payload[$key]) ?: null;
@@ -499,6 +503,19 @@ class ErrTap
         return implode("\n", $rows);
     }
 
+    public static function exceptionType(Throwable $e): string
+    {
+        $type = (new \ReflectionClass($e))->getShortName();
+        return str_contains($type, '@anonymous') ? 'Exception' : $type;
+    }
+
+    /** The same message policy applies to issues and queue failures. */
+    public static function exceptionTitle(Throwable $e, ?string $cause = null): string
+    {
+        if ((self::$cfg['includeExceptionMessages'] ?? false) === true && $e->getMessage() !== '') return $e->getMessage();
+        return self::exceptionType($e) . (ExceptionCause::isValid($cause) ? ': ' . str_replace('_', ' ', $cause) : '');
+    }
+
     /**
      * @param array $extra merged into the event payload; `fingerprint` overrides
      *                     server-side grouping, `tags`/`context` attach metadata
@@ -509,9 +526,14 @@ class ErrTap
         if (isset(self::$jobs[$e])) {
             $extra['context'] = (array) ($extra['context'] ?? []) + self::$jobs[$e];
         }
+        $cause = ExceptionCause::from($e);
+        $context = (array) ($extra['context'] ?? []);
+        unset($context['errtapCause']);
+        if ($cause !== null) $context['errtapCause'] = $cause;
+        $extra['context'] = $context;
         self::sendError(array_merge([
-            'message' => $e->getMessage() ?: get_class($e),
-            'type' => (new \ReflectionClass($e))->getShortName(),
+            'message' => self::exceptionTitle($e, $cause),
+            'type' => self::exceptionType($e),
             'stacktrace' => self::exceptionStack($e),
         ], $extra));
     }

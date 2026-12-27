@@ -16,6 +16,8 @@ return [
     'retry_after_max_seconds' => (int) env('ERRTAP_RETRY_AFTER_MAX_SECONDS', 3600),
     'trace_http' => (bool) env('ERRTAP_TRACE_HTTP', false),
     'trace_queries' => (bool) env('ERRTAP_TRACE_QUERIES', false),
+    // Exception text can contain credentials, SQL and response bodies.
+    'include_exception_messages' => env('ERRTAP_INCLUDE_EXCEPTION_MESSAGES', false),
     'scrub_sensitive' => (bool) env('ERRTAP_SCRUB_SENSITIVE', false),
     // slow queries + N+1 detection
     'db_monitor' => (bool) env('ERRTAP_DB_MONITOR', true),

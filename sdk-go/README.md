@@ -2,13 +2,13 @@
 
 Report errors, panics, structured logs and operation timings from Go 1.22+ services and workers. The SDK uses only the standard library.
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go` v0.2.0](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.3.0)
 - [Go integration guide](https://docs.errtap.com/platforms/go)
 
 ## Install
 
 ```bash
-go get github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0
+go get github.com/ErrTap/errtap-sdks/sdk-go
 ```
 
 The import path uses the public SDK mirror and the package name is `errtap`.
@@ -94,6 +94,12 @@ server := &http.Server{Addr: ":8080", Handler: client.Middleware(mux)}
 Starting in v0.2.0, wrap a `*http.ServeMux` directly to capture a registered template such as `GET /orders/{id}`. Middleware no longer copies request paths. It adds the method, request ID and trace ID even if there is no match. It skips query strings, headers and bodies. A span uses one log and inherits the trace ID. Use stable operation names without SQL, personal data or record IDs.
 
 Escaping panics are reported and rethrown with their original value. Place existing recovery middleware outside ErrTap. The SDK ignores `http.ErrAbortHandler`. In a separate goroutine, use `defer client.Recover(ctx)` directly inside that goroutine. To drain a short-lived process during panic unwinding, register a deferred flush **before** the deferred recovery. An immediate process exit can lose pending events.
+
+## Why this happened
+
+From v0.3.0, `CaptureError` and `Recover` send a safe title and, when recognized, a code in `context.errtapCause`. ErrTap checks up to 16 errors, following wrapped and joined errors. For example, a wrapped `context.DeadlineExceeded` shows that the operation exceeded its deadline. A plain custom error may have no known cause. For custom reporters, `errtap.ErrorCause(err)` returns a known code or an empty string.
+
+**Upgrade change.** Filters that match the original message should use `Event.Type` or `Event.Context["errtapCause"]`. The original error or panic text stays local unless you set `IncludeErrorMessages: true` in `errtap.Options`. It can expose credentials, query text or personal data. Review explicit messages, logs, scope and hooks separately. Rebuild and redeploy the service after updating.
 
 ## Where this happened
 

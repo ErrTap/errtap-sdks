@@ -138,4 +138,44 @@ ErrTap::captureException(new RuntimeException('unrelated'));
 [$one, $two] = sent();
 check($one['context']['job'] === 'App\\Jobs\\SendReceipt' && $one['context']['queue'] === 'emails', 'queue context');
 check(!isset($two['context']['job']) && !isset($two['context']['queue']), 'no stale job metadata');
+
+require __DIR__ . '/causes.php';
+$pdo = new PDOException('SECRET SQL');
+$pdo->errorInfo = ['23000', 1062, 'SECRET duplicate value'];
+$wrapped = new RuntimeException('SECRET response', 0, $pdo);
+ErrTap::captureException($wrapped);
+ErrTap::captureException(new RuntimeException('SECRET duplicate entry'));
+[$database, $unknown] = sent();
+check($database['context']['errtapCause'] === 'duplicate_key', 'wrapped database code');
+check($database['message'] === 'RuntimeException: duplicate key', 'safe title');
+check(\ErrTap\ExceptionCause::from(new ErrorException('Undefined array key SECRET')) === 'undefined_key', 'fixed PHP diagnostic');
+check(!isset($unknown['context']['errtapCause']), 'no message guessing');
+check(!str_contains(json_encode([$database, $unknown]), 'SECRET'), 'default exceptions omit raw data');
+foreach (['process_exit_1', 'process_exit_255', 'http_429', 'rpc_not_found', 'duplicate_key'] as $code) {
+    check(\ErrTap\ExceptionCause::isValid($code), "valid $code");
+}
+foreach (['process_exit_0', 'process_exit_256', 'http_600', "http_401\n", 'rpc_SECRET', ['raw' => 'SECRET']] as $code) {
+    check(!\ErrTap\ExceptionCause::isValid($code), 'reject unrecognized code');
+}
+ErrTap::beforeSend(function ($event) {
+    $event['context']['errtapCause'] = ['raw' => 'SECRET'];
+    return $event;
+});
+ErrTap::captureException(new TypeError('SECRET'));
+check(!str_contains(json_encode(sent()), 'SECRET'), 'hook cannot attach raw cause');
+require_once __DIR__ . '/../src/QueueMonitor.php';
+$failedJob = new class {
+    public function uuid() { return 'id'; }
+    public function resolveName() { return 'Worker'; }
+    public function getConnectionName() { return 'redis'; }
+    public function getQueue() { return 'default'; }
+    public function attempts() { return 1; }
+};
+\ErrTap\QueueMonitor::onFinish('failed', $failedJob, $wrapped);
+$queueEvents = (new ReflectionProperty(\ErrTap\QueueMonitor::class, 'events'))->getValue();
+check($queueEvents[0]['error'] === 'RuntimeException', 'queue monitor protects failure text');
+ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'includeExceptionMessages' => true]);
+ErrTap::deferSends(true);
+ErrTap::captureException(new RuntimeException('explicit opt-in'));
+check(sent()[0]['message'] === 'explicit opt-in', 'original message opt-in');
 echo "ok\n";

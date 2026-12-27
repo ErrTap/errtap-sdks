@@ -2,13 +2,13 @@
 
 Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. Requires PHP 8.1+ with the `curl` and `mbstring` extensions.
 
-- Package: [`errtap/laravel` v0.5.0](https://packagist.org/packages/errtap/laravel#v0.5.0)
+- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.6.0)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
 
 ```bash
-composer require errtap/laravel:0.5.0
+composer require errtap/laravel
 ```
 
 **Protect sensitive data.** In 0.4.1 and later, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.
@@ -24,6 +24,12 @@ ERRTAP_RELEASE=1.4.3   # optional, used for release health and regression detect
 ```
 
 Copy the DSN from **Project settings → Client keys**.
+
+## Why this happened
+
+From v0.6.0, `captureException` checks up to eight linked exceptions for a recognized cause. ErrTap can show an HTTP failure status, database constraint, RPC error or process exit status without copying response bodies, SQL, process commands or output. Custom reporters can call `\ErrTap\ExceptionCause::from($exception)` and retain `context.errtapCause` in their filters. An unrecognized exception may have no cause code.
+
+**Upgrade change.** Automatic exception and queue failure messages use safe titles. Update filters that depend on the original text. Enabling `ERRTAP_INCLUDE_EXCEPTION_MESSAGES=true` (or setting `includeExceptionMessages` to boolean true in PHP) can expose private data even when field scrubbing is enabled. Review manual messages, SQL monitoring, logs, metadata and hooks separately. Refresh cached configuration and restart workers.
 
 ## Where this happened
 

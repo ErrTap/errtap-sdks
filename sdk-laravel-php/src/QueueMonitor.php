@@ -195,8 +195,8 @@ LUA;
             }
         }
         if ($e) {
-            $event['exception'] = get_class($e);
-            $event['error'] = mb_substr($e->getMessage(), 0, 1000);
+            $event['exception'] = str_contains(get_class($e), '@anonymous') ? 'Exception' : get_class($e);
+            $event['error'] = mb_substr(ErrTap::exceptionTitle($e), 0, 1000);
         }
         self::record($event);
     }
@@ -261,7 +261,7 @@ LUA;
             try {
                 $ack = ['ok' => true, 'result' => self::execute($command)];
             } catch (Throwable $e) {
-                $ack = ['ok' => false, 'error' => mb_substr($e->getMessage(), 0, 1000)];
+                $ack = ['ok' => false, 'error' => mb_substr(ErrTap::exceptionTitle($e), 0, 1000)];
             }
             ErrTap::postQueue($ack, '/commands/' . rawurlencode((string) $command['id']) . '/ack', $token);
         }

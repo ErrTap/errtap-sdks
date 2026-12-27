@@ -45,7 +45,7 @@ func receiver(t *testing.T) (string, <-chan Event) {
 
 func TestCapture(t *testing.T) {
 	dsn, events := receiver(t)
-	c := New(Options{DSN: dsn, Tags: Fields{"app": "store", "flow": "initial"}, Environment: "staging", Release: "1.2.3",
+	c := New(Options{DSN: dsn, IncludeErrorMessages: true, Tags: Fields{"app": "store", "flow": "initial"}, Environment: "staging", Release: "1.2.3",
 		BeforeSend: func(e *Event) bool {
 			if e.Context["apiKey"] != "[redacted]" {
 				t.Error("hook saw credential")
@@ -115,7 +115,7 @@ func TestMiddleware(t *testing.T) {
 	if a.Kind == "log" {
 		a, b = b, a
 	}
-	if a.Level != "fatal" || a.URL != "" || a.Context["route"] != "/items/{id}" || b.Context["route"] != "/items/{id}" || a.Tags["method"] != "GET" || a.Message != original.Error() ||
+	if a.Level != "fatal" || a.URL != "" || a.Context["route"] != "/items/{id}" || b.Context["route"] != "/items/{id}" || a.Tags["method"] != "GET" || a.Message != "panic" ||
 		!strings.HasPrefix(a.Stacktrace, "at "+sdkName+".TestMiddleware.func1") {
 		t.Errorf("unexpected panic %+v", a)
 	}
@@ -183,7 +183,7 @@ func TestLimitsAndFiltering(t *testing.T) {
 
 func TestLocation(t *testing.T) {
 	dsn, events := receiver(t)
-	c := New(Options{DSN: dsn, Repository: "example/store", SourcePrefix: "services/api"})
+	c := New(Options{DSN: dsn, IncludeErrorMessages: true, Repository: "example/store", SourcePrefix: "services/api"})
 	h := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c.CaptureError(r.Context(), errors.New("unmatched"))
 		ctx := WithRoute(r.Context(), "POST", "/orders/{id}", "submitOrder")
