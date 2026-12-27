@@ -61,7 +61,18 @@ npx @errtap/cli@0.3.1 upgrade --sourcemaps
 
 Use `--sourcemaps` for Next.js. For other SDKs, run `npx @errtap/cli@0.3.1 upgrade`. The CLI checks npm’s latest stable releases for direct ErrTap dependencies in the current app. It preserves exact pins, caret or tilde prefixes and dependency sections. It leaves your instrumentation, entry points, DSN and environment files alone. No sign-in is required.
 
-For example, an app on `@errtap/next@^0.6.4` can move to `^0.7.0` while keeping its existing uploader. Turbopack generates server maps by default. For Webpack the CLI adds `experimental.serverSourceMaps: true` to a static Next.js config without replacing other settings. If there is no upload hook, the CLI can add the SDK uploader to a standard Next.js build. The CLI also recognizes a build script that runs your own uploader file, such as `node scripts/upload-maps.mjs`, and keeps it. If the wizard cannot update your build settings safely, it explains why and continues with the SDK upgrade. Check for separate CI upload steps before accepting a new hook.
+An app on `@errtap/next@^0.7.0` can move to `^0.7.1` while keeping its existing uploader. Check your build script to see which package handles uploads.
+
+| Build command | Version to use |
+| --- | --- |
+| `errtap-upload-sourcemaps` | `@errtap/next@0.7.1` |
+| `errtap sourcemaps upload .next` | `@errtap/cli@0.3.1` |
+
+If your build uses a local CLI, update the development dependency and commit the lockfile. Running a newer CLI with `npx` for a preview leaves the installed version unchanged.
+
+Next.js 15 uses Webpack by default. Next.js 16 defaults to Turbopack, which generates server maps automatically. The CLI respects explicit `--webpack`, `--turbo` and `--turbopack` flags. For Webpack, the CLI adds `experimental.serverSourceMaps: true` to a static Next.js config without replacing other settings.
+
+If there is no upload hook, the CLI can add the SDK uploader to a standard Next.js build. The CLI also recognizes a build script that runs your own uploader file, such as `node scripts/upload-maps.mjs`, and keeps it. If the wizard cannot update your build settings safely, it explains why and continues with the SDK upgrade. Check for separate CI upload steps before accepting a new hook.
 
 Server maps can include original server code. Keep secrets in environment variables. Set the project DSN and `ERRTAP_AUTH_TOKEN` in CI, and use the same release for the SDK and upload. Rebuild and check the server map count in the build output.
 

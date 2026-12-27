@@ -175,7 +175,11 @@ Starting with v0.7.0, the uploader includes application source from server maps 
 
 The uploader also reads `ERRTAP_DSN` or `NEXT_PUBLIC_ERRTAP_DSN` (to find the host), `ERRTAP_AUTH_TOKEN` (the upload token) and, for a bare-key DSN only, `ERRTAP_ENDPOINT`. If the token, DSN or release is missing, it removes the browser maps, keeps the server maps and logs that the upload was skipped.
 
-The uploader checks final filenames before uploading and reads map contents in batches. Browser maps use chunk names such as `foo.js`. Server maps keep their paths such as `server/app/foo.js`. Browser chunks that share a name use their paths under `static/`. Use a new release when a rebuild changes a map. An identical upload can be retried safely. An incomplete upload receipt or a failed cleanup stops the build.
+### When two routes emit the same filename
+
+From 0.7.1, the uploader keeps the browser route path when chunk names repeat. For example, `static/chunks/app/cart/page.js` and `static/chunks/app/orders/page.js` have separate maps. A server frame such as `server/app/cart/page.js` requires its own map. If it is missing, the frame stays unmapped.
+
+The uploader reads maps in batches. An incomplete upload receipt or failed cleanup stops the build. You can retry an identical upload. If the API returns `409`, rebuild with a new release ID shared by the client, server and uploader. If your build runs `errtap sourcemaps upload .next`, upgrade the CLI to 0.3.1 and keep a single upload step.
 
 Create the upload token under **Project settings → Upload tokens**. All plans support source map uploads. Marking a deployment requires release health.
 

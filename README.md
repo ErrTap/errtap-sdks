@@ -56,7 +56,7 @@ Compare installed and published versions in **Project settings → SDK health**.
 npx @errtap/cli@0.3.1 upgrade --dry-run
 ```
 
-For Next.js server source maps, add `--sourcemaps` to the preview. Review the changes before removing `--dry-run`.
+For Next.js, run `npx @errtap/cli@0.3.1 upgrade --sourcemaps --dry-run`. Check which uploader your build runs. Use `@errtap/next@0.7.1` for `errtap-upload-sourcemaps` or `@errtap/cli@0.3.1` for `errtap sourcemaps upload .next`. Keep one upload step. Review the changes before removing `--dry-run`, then rebuild with a fresh release ID.
 
 The [React Native SDK](./sdk-react-native#install) accepts URL DSNs on runtimes before 0.80 and validates the destination host and port. Enable [Laravel scrubbing](./sdk-laravel-php#install) to redact sensitive arrays and check the output of `beforeSend`.
 
