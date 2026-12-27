@@ -16,6 +16,12 @@
   <a href="./LICENSE">MIT license</a>
 </p>
 
+## Unreleased SDK changes
+
+The JavaScript SDKs now wait for active sends during `flush()` and preserve shared objects in event metadata. Node, Next.js and NestJS leave process crash handling alone when reporting is disabled. Laravel bounds synchronous worker requests and query tracking. The .NET SDK preserves logs containing exceptions or non-finite numbers and distinguishes canceled requests from server errors.
+
+The installation commands below still target published versions.
+
 ## Connect your app
 
 For **Next.js, Vite, Node.js or Expo**, run the [ErrTap CLI](./sdk-cli) in your app directory with Node.js 22.12 or later.

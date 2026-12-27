@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { createDelivery, createTelemetry, getTraceContext, transportFetch, wrapFetch } from './telemetry.js';
+import { stringifySafely, exceptionPayload, rejectionExtra, createDelivery, createTelemetry, getTraceContext, transportFetch, wrapFetch } from './telemetry.js';
 export { getTraceContext };
 
 let telemetry;
@@ -176,11 +176,7 @@ export function init(options) {
     enableRejectionTracker.call(globalThis.HermesInternal, {
       allRejections: true,
       onUnhandled(_id, reason) {
-        reason instanceof Error
-          ? captureException(reason, { tags: { unhandledPromise: true } })
-          : captureMessage(`Unhandled rejection: ${String(reason)}`, {
-              tags: { unhandledPromise: true },
-            });
+        captureException(reason, { ...rejectionExtra(reason), tags: { unhandledPromise: true } });
       },
     });
     rejectionHandlerInstalled = true;
@@ -192,22 +188,6 @@ function platformContext() {
     os: Platform.OS,
     osVersion: String(Platform.Version),
   };
-}
-
-function stringifySafely(value) {
-  const seen = new WeakSet();
-  try {
-    return JSON.stringify(value, (_key, item) => {
-      if (typeof item === 'bigint') return String(item);
-      if (item && typeof item === 'object') {
-        if (seen.has(item)) return '[Circular]';
-        seen.add(item);
-      }
-      return item;
-    });
-  } catch {
-    return null;
-  }
 }
 
 /** UTF-8 byte length, as the backend measures it. Exact without TextEncoder too
@@ -287,17 +267,6 @@ function deliver(url, body, id, persistent = false) {
     },
     body,
   }, url === cfg.logEndpoint ? 'log' : 'error', { persistent });
-}
-
-function exceptionPayload(error, extra) {
-  // anything can be thrown, including null
-  const e = error !== null && typeof error === 'object' ? error : {};
-  return {
-    message: e.message || String(error),
-    type: e.name || 'Error',
-    stacktrace: e.stack,
-    ...extra,
-  };
 }
 
 function errorBody(payload) {

@@ -9,6 +9,7 @@ namespace ErrTap {
     function curl_exec($ch) {
         global $calls, $responses;
         $calls[] = $ch->url;
+        $GLOBALS['lastOptions'] = $ch->options;
         $response = array_shift($responses) ?? [202, null];
         $ch->status = $response[0];
         $fn = $ch->options[CURLOPT_HEADERFUNCTION];
@@ -120,5 +121,23 @@ namespace {
             check(count($calls) === 50 && in_array('evicted_for_error', $outcomes, true), 'bounded eviction');
         }
     }
+    $init('et_worker');
+    $calls = [];
+    $responses[] = [503, null];
+    ErrTap::captureMessage('slow');
+    ErrTap::captureMessage('circuit');
+    check(count($calls) === 1 && $lastOptions[CURLOPT_TIMEOUT_MS] <= 500, 'bounded worker timeout and cooldown');
+    $bad = new class implements \JsonSerializable {
+        public function jsonSerialize(): mixed { throw new \RuntimeException('bad context'); }
+    };
+    ErrTap::log('critical', 'kept', ['bad' => $bad]);
+    $log = json_decode($lastOptions[CURLOPT_POSTFIELDS], true);
+    check($log['level'] === 'error' && $log['message'] === 'kept', 'bad context is isolated');
+    ErrTap::log('warn', 'warning alias');
+    check(json_decode($lastOptions[CURLOPT_POSTFIELDS], true)['level'] === 'warning', 'warn alias');
+    for ($i = 0; $i < 1000; $i++) ErrTap::recordQuery("select $i", 1);
+    ErrTap::recordQuery('select 1', 1);
+    $counts = (new \ReflectionProperty(ErrTap::class, 'queryCounts'))->getValue();
+    check(count($counts) === 500 && $counts['select 1'] === 2, 'query counter cap preserves existing keys');
     echo "cooldown checks OK\n";
 }

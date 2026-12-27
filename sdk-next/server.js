@@ -23,8 +23,7 @@ export function init(options) {
  * Only validated request and trace IDs are read from the headers.
  */
 export async function onRequestError(error, request = {}, context = {}) {
-  const captured = error instanceof Error ? error : new Error(String(error));
-  await captureException(captured, {
+  await captureException(error, {
     url: request.path?.split(/[?#]/, 1)[0],
     tags: {
       method: request.method,

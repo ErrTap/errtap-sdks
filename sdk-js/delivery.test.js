@@ -214,11 +214,12 @@ test('a busy transport leaves the waiting event available for another flush', as
   answer = () => gate.promise;
   const pending = Array.from({length: 99}, (_, index) => node.captureMessage(String(index)));
   await node.captureMessage('waiting');
-  await node.flush();
+  const flushing = node.flush();
+  await tick();
   assert.equal(calls.length, 99);
   assert.equal(node.getDeliveryStats().error.buffered, 1);
   gate.resolve(accepted);
-  await Promise.all(pending);
+  await Promise.all([...pending, flushing]);
   await node.flush();
   assert.equal(calls.length, 100);
   assert.equal(calls.at(-1).message, 'waiting');
@@ -460,4 +461,40 @@ test('a previous automatic log retry does not block an explicit error retry', as
   gate.resolve(accepted);
   await retry;
   assert.equal(calls.length, 3);
+});
+
+for (const [name, sdk] of Object.entries({ browser, node, native, server, nest })) {
+  test(name + ' waits for sends and handles shared references, cycles and unusual exceptions', async () => {
+    sdk.init(cfg);
+    const user = { id: '42' };
+    const context = { actor: user };
+    context.self = context;
+    const gate = Promise.withResolvers();
+    answer = () => gate.promise;
+    sdk.captureMessage('shared', { user, context });
+    let done = false;
+    const wait = sdk.flush().then(() => { done = true; });
+    await tick();
+    assert.equal(done, false);
+    gate.resolve(accepted);
+    await wait;
+    assert.deepEqual(calls[0].user, user);
+    assert.deepEqual(calls[0].context.actor, user);
+    assert.equal(calls[0].context.self.self, '[Circular]');
+    answer = () => accepted;
+    sdk.captureException(Object.create(null));
+    sdk.captureException({ get message() { throw Error(); }, get stack() { throw Error(); }, name: 'Custom' });
+    await sdk.flush();
+    assert.equal(calls.length, 3);
+  });
+}
+
+test('disabled node adapters leave host listeners intact, including on re-init', () => {
+  node.init({});
+  for (const sdk of [server, nest, node]) {
+    const original = ['uncaughtException', 'unhandledRejection'].map(name => process.listeners(name));
+    sdk.init(cfg);
+    sdk.init({ dsn: '' });
+    assert.deepEqual(['uncaughtException', 'unhandledRejection'].map(name => process.listeners(name)), original);
+  }
 });

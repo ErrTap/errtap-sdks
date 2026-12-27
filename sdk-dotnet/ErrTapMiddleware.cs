@@ -23,9 +23,16 @@ public sealed class ErrTapMiddleware
     {
         var start = Stopwatch.GetTimestamp();
         var failed = false;
+        var disconnected = false;
         try
         {
             await _next(context).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (context.RequestAborted.IsCancellationRequested &&
+            ex is OperationCanceledException or IOException)
+        {
+            disconnected = true;
+            throw;
         }
         catch (Exception ex)
         {
@@ -52,7 +59,7 @@ public sealed class ErrTapMiddleware
             {
                 if (_client.TraceHttp)
                 {
-                    var status = failed ? 500 : context.Response.StatusCode;
+                    var status = disconnected ? 499 : failed ? 500 : context.Response.StatusCode;
                     var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)";
                     _client.RecordSpan("http.server", $"{context.Request.Method} {route}", Stopwatch.GetElapsedTime(start),
                         status >= 400, status, context.TraceIdentifier);

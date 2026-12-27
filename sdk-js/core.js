@@ -1,4 +1,4 @@
-import { createDelivery, createTelemetry, getTraceContext, wrapFetch } from './telemetry.js';
+import { stringifySafely, exceptionPayload, createDelivery, createTelemetry, getTraceContext, wrapFetch } from './telemetry.js';
 export { getTraceContext };
 
 let telemetry;
@@ -229,22 +229,6 @@ function jsonBytes(s) {
   return n;
 }
 
-function stringifySafely(value) {
-  const seen = new WeakSet();
-  try {
-    return JSON.stringify(value, (_key, item) => {
-      if (typeof item === 'bigint') return String(item);
-      if (item && typeof item === 'object') {
-        if (seen.has(item)) return '[Circular]';
-        seen.add(item);
-      }
-      return item;
-    });
-  } catch {
-    return null;
-  }
-}
-
 /** Cut every field to its backend cap; a metadata bag over its cap is dropped whole. */
 function capFields(body) {
   const out = { ...body };
@@ -311,16 +295,6 @@ async function sendWithRetry(url, init, kind, reference, persistent) {
 /** @param {Error} error — anything thrown is accepted, including `throw null` */
 export function captureException(error, extra = {}) {
   return sendError(exceptionPayload(error, extra));
-}
-
-function exceptionPayload(error, extra) {
-  const e = error !== null && typeof error === 'object' ? error : {};
-  return {
-    message: e.message || String(error),
-    type: e.name || 'Error',
-    stacktrace: e.stack,
-    ...extra,
-  };
 }
 
 /** A dying process cannot wait behind the offline queue: send its report first, then

@@ -28,7 +28,7 @@ internal static class DsnResolver
 
             return new Resolved(
                 key,
-                endpointOverride ?? $"{origin}/ingest/error",
+                string.IsNullOrWhiteSpace(endpointOverride) ? $"{origin}/ingest/error" : endpointOverride,
                 $"{logOrigin}/ingest/log");
         }
 

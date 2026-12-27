@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
-import { ErrTapExceptionFilter, init } from './index.js';
+import { ErrTapExceptionFilter, ErrTapModule, init } from './index.js';
 
 test('reports server failures but not routine 4xx responses', async () => {
   const originalFetch = globalThis.fetch;
@@ -29,4 +29,22 @@ test('reports server failures but not routine 4xx responses', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('preserves GraphQL errors and skips raw framework client errors', async () => {
+  const original = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (_, req) => { sent.push(JSON.parse(req.body)); return { ok: true }; };
+  try {
+    init({ dsn: 'https://et_test@example.test/1' });
+    const filter = new ErrTapExceptionFilter({ isHeadersSent: () => false, reply() {} });
+    const failure = new Error('resolver');
+    assert.throws(() => filter.catch(failure, { getType: () => 'graphql' }), err => err === failure);
+    filter.catch({ statusCode: 413, message: 'too large' }, { getArgByIndex: () => ({}) });
+    assert.deepEqual(sent.map(value => value.message), ['resolver']);
+  } finally { globalThis.fetch = original; }
+});
+
+test('leaves the default Nest filters alone without a DSN', () => {
+  assert.deepEqual(ErrTapModule.forRoot({ dsn: '' }).providers, []);
 });

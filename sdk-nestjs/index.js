@@ -17,15 +17,18 @@ import {
  */
 export class ErrTapExceptionFilter extends BaseExceptionFilter {
   catch(exception, host) {
-    const status = typeof exception?.getStatus === 'function' ? exception.getStatus() : undefined;
-    if (typeof status !== 'number' || status >= 500) {
-      const request = host.getType?.() === 'http' ? host.switchToHttp().getRequest() : null;
-      const context = getTraceContext(request?.headers);
-      if (request?.id && !context.requestId) context.requestId = String(request.id).slice(0, 128);
-      void captureException(exception instanceof Error ? exception : new Error(String(exception)), {
-        context, url: request?.routeOptions?.url ?? request?.route?.path,
-      });
-    }
+    const transport = host.getType?.() ?? 'http';
+    try {
+      const status = typeof exception?.getStatus === 'function'
+        ? exception.getStatus() : exception?.statusCode ?? exception?.status;
+      if (!Number.isInteger(status) || status < 400 || status >= 500) {
+        const request = transport === 'http' ? host.switchToHttp?.().getRequest() : null;
+        const context = getTraceContext(request?.headers);
+        if (request?.id && !context.requestId) context.requestId = String(request.id).slice(0, 128);
+        void captureException(exception, { context, url: request?.routeOptions?.url ?? request?.route?.path });
+      }
+    } catch { /* Reporting must preserve the original exception. */ }
+    if (transport !== 'http') throw exception;
     super.catch(exception, host);
   }
 }
@@ -43,7 +46,8 @@ export class ErrTapModule {
     return {
       module: ErrTapModule,
       global: true,
-      providers: [{ provide: APP_FILTER, useClass: ErrTapExceptionFilter }],
+      providers: resolveDsn(options?.dsn, options?.endpoint)
+        ? [{ provide: APP_FILTER, useClass: ErrTapExceptionFilter }] : [],
     };
   }
 }

@@ -180,8 +180,9 @@ ERRTAP_QUEUE_CONTROL_TOKEN=<upload-token>   # Project settings → Upload tokens
 ## Delivery behaviour
 
 - During HTTP requests, events are held and sent after the response has gone out (on `terminating`), so a slow or unreachable ErrTap never delays your users. A shutdown hook also flushes after fatal errors.
-- Console commands and queue workers send immediately.
-- Each request has a 2-second connect and 3-second total timeout. Network errors, `408` and `5xx` are retried twice; a flush stops starting new sends after five seconds. An in-flight request can finish later.
+- In the unreleased source, console commands and workers make one immediate attempt with a 500 ms network budget. A transient failure pauses that destination for ten seconds in the process. During that interval immediate events are dropped and diagnostics report `unavailable`.
+- Deferred HTTP sends can retry transient failures twice within a shared five-second budget. Each attempt uses at most two seconds to connect and three seconds total.
+- Query tracking remembers up to 500 distinct statements of at most 16 KiB per flush. Call `ErrTap::flushQueryStats()` between units of work in long-running commands. Unserializable context can be omitted. The generic logger accepts `warn` and `critical`.
 - Other `4xx` responses are final. From 0.4.3, a `429` pauses later sends to the affected endpoint for the same credential. The SDK honors `Retry-After` (60 seconds if missing). For monthly quota or priority reserve limits it permits another send after at most one hour. Set `ERRTAP_RETRY_AFTER_MAX_SECONDS` to a shorter quota recheck interval in seconds.
 - The pause is local to the current PHP runtime by default. Set `ERRTAP_COOLDOWN_CACHE_STORE=redis` to share it across workers using a Laravel cache store with atomic locks. The lock wait is limited to one second. On a cache write failure, the local pause remains in effect and `onDiagnostic` reports `cooldown_write_failed`.
 - A single request holds at most 50 pending events. From 0.4.4, deferred delivery skips known endpoint pauses and sends errors first. At capacity an incoming error can replace the oldest lower-priority item (`evicted_for_error`). If all 50 items are errors, additional events receive `buffer_full`.

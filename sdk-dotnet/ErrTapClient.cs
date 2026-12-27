@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ErrTap;
 
@@ -12,9 +13,26 @@ namespace ErrTap;
 /// </summary>
 public sealed class ErrTapClient : IDisposable
 {
+    // Exception.TargetSite and other runtime objects are not JSON serializable.
+    private sealed class ExceptionConverter : JsonConverter<Exception>
+    {
+        public override bool CanConvert(Type type) => typeof(Exception).IsAssignableFrom(type);
+        public override Exception Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+            => throw new NotSupportedException();
+        public override void Write(Utf8JsonWriter writer, Exception exception, JsonSerializerOptions options)
+        {
+            string text;
+            try { text = exception.ToString(); }
+            catch { text = exception.GetType().Name; }
+            writer.WriteStringValue(Truncate(text, 8192));
+        }
+    }
+
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        Converters = { new ExceptionConverter() },
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
@@ -233,7 +251,7 @@ public sealed class ErrTapClient : IDisposable
         if (_logEndpoint is null) return;
         PostJson(_logEndpoint!, new Dictionary<string, object?>
         {
-            ["level"] = level,
+            ["level"] = level.ToLowerInvariant() switch { "critical" => "error", "warn" => "warning", var other => other },
             ["message"] = Truncate(message, 8192),
             ["environment"] = _environment,
             ["release"] = _release,

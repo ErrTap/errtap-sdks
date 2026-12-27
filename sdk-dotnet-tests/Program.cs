@@ -16,7 +16,31 @@ await EventTagsMergeWithConfiguredTags();
 await OversizedMetadataIsDroppedNotTheEvent();
 await DiagnosticsAndSpans();
 await PreservesOriginalException();
+await HandlesTelemetryEdgeCases();
 await DrainsOnDisposal();
+
+static async Task HandlesTelemetryEdgeCases()
+{
+    var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.Accepted));
+    using var http = new HttpClient(handler);
+    using var client = new ErrTapClient(new ErrTapOptions { Dsn = "https://et_example@example.test/1", Endpoint = "" }, http);
+    client.CaptureMessage("control");
+    try { throw new InvalidOperationException("caught"); }
+    catch (Exception ex) {
+        client.Log("critical", "log", new Dictionary<string, object?> { ["error"] = ex, ["value"] = double.NaN });
+    }
+    client.Log("warn", "notice");
+    var context = new DefaultHttpContext { RequestAborted = new CancellationToken(true) };
+    var middleware = new ErrTapMiddleware(c => Task.FromCanceled(c.RequestAborted), client);
+    try { await middleware.InvokeAsync(context); throw new Exception("suppressed cancellation"); }
+    catch (OperationCanceledException) { }
+    await client.FlushAsync();
+    Assert(handler.Bodies.Count == 3, "missing event or unexpected disconnect report");
+    using var log = JsonDocument.Parse(handler.Bodies[1]);
+    var data = log.RootElement.GetProperty("context");
+    Assert(data.GetProperty("error").GetString()!.Contains("caught") && data.GetProperty("value").GetString() == "NaN", "log context");
+    Assert(log.RootElement.GetProperty("level").GetString() == "error" && handler.Bodies[2].Contains("warning"), "level aliases");
+}
 
 static async Task PreservesOriginalException()
 {

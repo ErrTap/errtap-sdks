@@ -1,5 +1,5 @@
 import { requestScope } from '../sdk-node/scope.js';
-import { transportFetch } from './telemetry.js';
+import { rejectionExtra, transportFetch } from './telemetry.js';
 import { configure, captureFatal, captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn } from './core.js';
 
 export { captureException, captureFeedback, captureMessage, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
@@ -47,6 +47,9 @@ export function init(options = {}, adapter, adapterVersion) {
     if (uncaughtHandler) process.removeListener('uncaughtException', uncaughtHandler);
     if (rejectionHandler) process.removeListener('unhandledRejection', rejectionHandler);
 
+    uncaughtHandler = rejectionHandler = null;
+    if (!resolveDsn(options.dsn, options.endpoint)) return;
+
     uncaughtHandler = async (err) => {
       if (!exitOnFatal) return void captureException(err);
       // listening suppresses Node's own crash output, so print it ourselves
@@ -57,14 +60,12 @@ export function init(options = {}, adapter, adapterVersion) {
     rejectionHandler = async (reason) => {
       const fatal = exitOnFatal && rejectionsAreFatal();
       if (!fatal) {
-        return void (reason instanceof Error
-          ? captureException(reason)
-          : captureMessage(`Unhandled rejection: ${String(reason)}`));
+        return void captureException(reason, rejectionExtra(reason));
       }
       console.error(reason);
       await reportFatal(() => captureFatal(reason, {
         level: 'fatal',
-        ...(reason instanceof Error ? {} : { message: `Unhandled rejection: ${String(reason)}`, type: 'Message' }),
+        ...rejectionExtra(reason),
       }));
       if (typeof process.exit === 'function') process.exit(1);
     };

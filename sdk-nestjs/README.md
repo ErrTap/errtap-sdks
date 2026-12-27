@@ -189,3 +189,7 @@ try {
   throw error;
 }
 ```
+
+## Unreleased delivery fixes
+
+Use `await flush()` to wait for outstanding requests and eligible buffered retries. Server pauses still apply. Reusing an object in user and context fields preserves both copies. Actual cycles are marked `[Circular]`. Capturing a thrown value with inaccessible properties uses a safe fallback. Without a usable DSN, initialization leaves process crash handling to your application. The filter preserves non-HTTP exceptions for the original transport and skips framework 4xx responses.

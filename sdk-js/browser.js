@@ -1,3 +1,4 @@
+import { rejectionExtra } from './telemetry.js';
 import { configure, captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn, sendVitals } from './core.js';
 
 export { captureException, captureFeedback, captureMessage, addBreadcrumb, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan, lastEventId, logger, resolveDsn };
@@ -55,9 +56,9 @@ export function init(options, adapter, adapterVersion) {
     else captureMessage(String(e.message || 'Unknown error'), { url: e.filename });
   });
   window.addEventListener('unhandledrejection', (e) => {
-    e.reason instanceof Error
-      ? captureReactError(e.reason, e)
-      : captureMessage(`Unhandled rejection: ${String(e.reason)}`);
+    const extra = rejectionExtra(e.reason);
+    if (extra.type) captureException(e.reason, extra);
+    else captureReactError(e.reason, e);
   });
 }
 

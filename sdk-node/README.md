@@ -241,3 +241,7 @@ try {
   throw error;
 }
 ```
+
+## Unreleased delivery fixes
+
+Use `await flush()` to wait for outstanding requests and eligible buffered retries. Server pauses still apply. Reusing an object in user and context fields preserves both copies. Actual cycles are marked `[Circular]`. Capturing a thrown value with inaccessible properties uses a safe fallback. With a missing or unusable DSN, initialization removes any previously installed ErrTap crash handlers and leaves your own listeners in place.

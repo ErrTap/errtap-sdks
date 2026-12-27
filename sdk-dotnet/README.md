@@ -195,3 +195,7 @@ await client.CheckInAsync(heartbeatUrl, "start", runId);
 client.RecordSpan("db.query", "load products", elapsed);
 await client.CheckInAsync(heartbeatUrl, "success", runId, (int)elapsed.TotalMilliseconds);
 ```
+
+## Unreleased delivery fixes
+
+With a URL DSN, an empty or whitespace-only `Endpoint` uses the DSN origin. Structured logs serialize exceptions as text and non-finite numbers as strings. The generic logger maps `warn` to `warning` and `critical` to `error`. A canceled request that throws a cancellation or I/O exception still propagates to ASP.NET Core. ErrTap skips the crash report and uses status 499 for the optional HTTP span.

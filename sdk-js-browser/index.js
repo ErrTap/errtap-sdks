@@ -3,6 +3,55 @@
 
 // Shared by browser, Node and React Native. All hooks run synchronously. A broken
 // telemetry hook must never interrupt a host operation or send an unfiltered event.
+// Shared references are valid JSON. Only ancestors on the active path form a cycle.
+function stringifySafely(value) {
+  const path = [];
+  const ancestors = new WeakSet();
+  let visits = 0;
+  let characters = 0;
+  try {
+    return JSON.stringify(value, function (_key, item) {
+      // A graph with repeated branches can otherwise expand exponentially.
+      if (typeof item === 'bigint') item = String(item);
+      characters += _key.length + (typeof item === 'string' ? item.length : 0);
+      if (++visits > 50000 || characters > 1024 * 1024) throw new RangeError('Telemetry graph too large');
+      if (item && typeof item === 'object') {
+        while (path.length && path[path.length - 1] !== this) ancestors.delete(path.pop());
+        if (ancestors.has(item)) return '[Circular]';
+        path.push(item);
+        ancestors.add(item);
+      }
+      return item;
+    });
+  } catch {
+    return null;
+  }
+}
+
+function exceptionPayload(error, extra) {
+  let message = 'Unknown error';
+  let type = 'Error';
+  let stacktrace;
+  try {
+    const text = error?.message;
+    message = (typeof text === 'string' && text) || String(error) || message;
+  } catch { /* hostile getter or no primitive conversion */ }
+  try {
+    const name = error?.name;
+    if (typeof name === 'string' && name) type = name;
+  } catch { /* optional property */ }
+  try {
+    const stack = error?.stack;
+    if (typeof stack === 'string') stacktrace = stack;
+  } catch { /* optional property */ }
+  return { message, type, stacktrace, ...extra };
+}
+
+function rejectionExtra(reason) {
+  try { if (reason instanceof Error) return {}; } catch { /* revoked proxy */ }
+  return { message: 'Unhandled rejection: ' + exceptionPayload(reason).message, type: 'Message' };
+}
+
 const secret = /password|passphrase|secret|authorization|cookie|token|api[-_]?key/i;
 function scrub(key, value) {
   if (secret.test(key)) return '[redacted]';
@@ -199,6 +248,7 @@ function createDelivery({ enabled, active, diagnose, reserveFatal = false, retri
   const pausedUntil = new Map();
   const queue = [];
   const passes = { error: {}, log: {} };
+  const pending = new Set();
 
   function pause(url, until) {
     // A simultaneous shorter rate window must not undo a longer pause.
@@ -328,10 +378,18 @@ function createDelivery({ enabled, active, diagnose, reserveFatal = false, retri
 
   async function flush(force = true) {
     // A stalled log drain must not delay this or later error retries.
-    await Promise.all([flushKind('error', force), flushKind('log', force)]);
+    await Promise.all([flushKind('error', force), flushKind('log', force), ...(force ? pending : [])]);
   }
 
-  async function submit(url, init, kind, { bytes, reference, persistent = false } = {}) {
+  function submit(...args) {
+    const send = submitOne(...args);
+    pending.add(send);
+    const done = () => pending.delete(send);
+    send.then(done, done);
+    return send;
+  }
+
+  async function submitOne(url, init, kind, { bytes, reference, persistent = false } = {}) {
     const item = { url, init, kind, bytes, reference, persistent, createdAt: Date.now(), rounds: 0 };
     if (persistent || !enabled || (kind !== 'error' && kind !== 'log')) return dispatch(item);
     if (globalThis.navigator?.onLine !== false) {
@@ -588,22 +646,6 @@ function jsonBytes(s) {
   return n;
 }
 
-function stringifySafely(value) {
-  const seen = new WeakSet();
-  try {
-    return JSON.stringify(value, (_key, item) => {
-      if (typeof item === 'bigint') return String(item);
-      if (item && typeof item === 'object') {
-        if (seen.has(item)) return '[Circular]';
-        seen.add(item);
-      }
-      return item;
-    });
-  } catch {
-    return null;
-  }
-}
-
 /** Cut every field to its backend cap; a metadata bag over its cap is dropped whole. */
 function capFields(body) {
   const out = { ...body };
@@ -670,16 +712,6 @@ async function sendWithRetry(url, init, kind, reference, persistent) {
 /** @param {Error} error — anything thrown is accepted, including `throw null` */
 export function captureException(error, extra = {}) {
   return sendError(exceptionPayload(error, extra));
-}
-
-function exceptionPayload(error, extra) {
-  const e = error !== null && typeof error === 'object' ? error : {};
-  return {
-    message: e.message || String(error),
-    type: e.name || 'Error',
-    stacktrace: e.stack,
-    ...extra,
-  };
 }
 
 /** A dying process cannot wait behind the offline queue: send its report first, then
@@ -846,9 +878,9 @@ export function init(options, adapter, adapterVersion) {
     else captureMessage(String(e.message || 'Unknown error'), { url: e.filename });
   });
   window.addEventListener('unhandledrejection', (e) => {
-    e.reason instanceof Error
-      ? captureReactError(e.reason, e)
-      : captureMessage(`Unhandled rejection: ${String(e.reason)}`);
+    const extra = rejectionExtra(e.reason);
+    if (extra.type) captureException(e.reason, extra);
+    else captureReactError(e.reason, e);
   });
 }
 

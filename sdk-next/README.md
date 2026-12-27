@@ -278,3 +278,7 @@ try {
   throw error;
 }
 ```
+
+## Unreleased delivery fixes
+
+Use `await flush()` to wait for outstanding requests and eligible buffered retries. Server pauses still apply. Reusing an object in user and context fields preserves both copies. Actual cycles are marked `[Circular]`. Capturing a thrown value with inaccessible properties uses a safe fallback. Without a usable server DSN, initialization leaves process crash handling to Next.js and your application.

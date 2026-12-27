@@ -35,6 +35,9 @@ function generate(glueFile) {
   }
   if (glueFile === 'telemetry.js') return '// GENERATED from sdk-js/telemetry.js by sdk/sync.mjs\n' + telemetry;
   const helpers = telemetry.replace('export function createDelivery', 'function createDelivery')
+    .replace('export function stringifySafely', 'function stringifySafely')
+    .replace('export function exceptionPayload', 'function exceptionPayload')
+    .replace('export function rejectionExtra', 'function rejectionExtra')
     .replace('export function createTelemetry', 'function createTelemetry')
     .replace('export function transportFetch', 'function transportFetch')
     .replace('export function wrapFetch', 'function wrapFetch');

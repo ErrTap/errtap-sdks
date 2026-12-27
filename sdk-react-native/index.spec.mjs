@@ -378,12 +378,14 @@ test('fatal capture has a reserved slot and busy flushes never exhaust the saved
   await tick(10);
   assert.equal(sent.length, 100);
   installed(Error('new fatal'), true);
-  for (let i = 0; i < 5; i++) await sdk.flush();
+  const flushing = Array.from({ length: 5 }, () => sdk.flush());
+  await tick();
   const pending = JSON.parse(storage.map.get('errtap:pending-fatal'));
   assert.equal(sent.length, 100);
   assert.equal(pending.attempts, 0);
   assert.equal(JSON.parse(pending.body).message, 'new fatal');
   gate.resolve({ ok: true, status: 202 });
+  await Promise.all(flushing);
   await tick(10);
   await sdk.flush();
   assert.equal(sent.length, 101);

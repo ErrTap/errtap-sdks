@@ -174,3 +174,11 @@ for (const [sdk, folder, adapter] of [[node, 'node', 'next'], [browser, 'js-brow
     }
   });
 }
+
+test('bounds repeated large values without losing the error', async () => {
+  node.init(cfg);
+  const branch = { data: 'x'.repeat(64 * 1024) };
+  await node.captureMessage('large graph', { context: { branches: Array(100).fill(branch) } });
+  assert.equal(calls[0].data.message, 'large graph');
+  assert.equal(calls[0].data.context.branches, undefined);
+});

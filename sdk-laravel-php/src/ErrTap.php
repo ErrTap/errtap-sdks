@@ -179,6 +179,8 @@ class ErrTap
 
     /** @var array<string,int> per-request duplicate-query counter for N+1 detection */
     private static array $queryCounts = [];
+    private const MAX_QUERY_KEYS = 500;
+    private const MAX_QUERY_BYTES = 16384;
 
     /**
      * Events held until the response has gone out (see deferSends).
@@ -269,6 +271,8 @@ class ErrTap
 
     // one flush never holds a worker longer than this, however many events fail
     private const FLUSH_BUDGET_SECONDS = 5.0;
+    private const IMMEDIATE_BUDGET_SECONDS = 0.5;
+    private static array $unavailableUntil = [];
 
     private const CONNECT_TIMEOUT_SECONDS = 2;
 
@@ -383,6 +387,7 @@ class ErrTap
 
     public static function init(array $options): void
     {
+        self::$unavailableUntil = [];
         self::$jobs = null;
         self::$queryCounts = [];
         self::$outbox = [];
@@ -431,7 +436,7 @@ class ErrTap
         $payload['environment'] = $cfg['environment'] ?? 'production';
         $url = $cfg['queueEndpoint'] . $path;
         $auth = $token !== null ? 'Bearer ' . $token : null;
-        $body = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $body = self::encode($payload);
         if ($body === false) {
             return null;
         }
@@ -439,7 +444,9 @@ class ErrTap
             self::enqueue($url, $body);
             return null;
         }
-        $response = self::deliver($url, $body, microtime(true) + self::FLUSH_BUDGET_SECONDS, $auth);
+        // Authenticated command polling and acknowledgements run outside jobs.
+        $budget = $auth === null ? self::IMMEDIATE_BUDGET_SECONDS : self::FLUSH_BUDGET_SECONDS;
+        $response = self::deliver($url, $body, microtime(true) + $budget, $auth);
         $decoded = $response === null ? null : json_decode($response, true);
         return is_array($decoded) ? $decoded : null;
     }
@@ -551,7 +558,7 @@ class ErrTap
         }
         $markers = ['php' => PHP_VERSION, 'sdk' => 'laravel'];
         self::postJson($cfg['logEndpoint'], [
-            'level' => $level,
+            'level' => match (strtolower($level)) { 'warn' => 'warning', 'critical' => 'error', default => strtolower($level) },
             'message' => mb_substr($message, 0, 8192),
             'environment' => $cfg['environment'] ?? 'production',
             'release' => $cfg['release'] ?? null,
@@ -605,6 +612,8 @@ class ErrTap
                 'url' => $_SERVER['REQUEST_URI'] ?? null,
             ]);
         }
+        if (strlen($sql) > self::MAX_QUERY_BYTES ||
+            (count(self::$queryCounts) >= self::MAX_QUERY_KEYS && !isset(self::$queryCounts[$sql]))) return;
         self::$queryCounts[$sql] = (self::$queryCounts[$sql] ?? 0) + 1;
     }
 
@@ -648,10 +657,20 @@ class ErrTap
         return mb_strlen($sql) > self::MESSAGE_MAX ? ['sql' => mb_strcut($sql, 0, 16384)] : null;
     }
 
+    private static function encode($value): string|false
+    {
+        try {
+            return json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        } catch (Throwable $ignored) {
+            self::diagnostic('serialization_failed');
+            return false;
+        }
+    }
+
     /** Null when the bag's JSON would exceed the backend's metadata cap. */
     private static function fitBag($bag)
     {
-        $json = json_encode($bag, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $json = self::encode($bag);
         return $json !== false && strlen($json) <= self::METADATA_MAX_BYTES ? $bag : null;
     }
 
@@ -702,16 +721,13 @@ class ErrTap
         }
         $payload = self::prepare($payload, $url === self::$cfg['logEndpoint']);
         if ($payload === null) return;
-        $body = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
-        if ($body === false) {
-            self::diagnostic('serialization_failed');
-            return;
-        }
+        $body = self::encode($payload);
+        if ($body === false) return;
         if (self::$defer) {
             self::enqueue($url, $body);
             return;
         }
-        self::deliver($url, $body, microtime(true) + self::FLUSH_BUDGET_SECONDS);
+        self::deliver($url, $body, microtime(true) + self::IMMEDIATE_BUDGET_SECONDS);
     }
 
     /** @return string|null the response body once delivered, null if it never was */
@@ -721,8 +737,13 @@ class ErrTap
         if (!$cfg) {
             return null;
         }
+        $immediate = !self::$defer && $authorization === null;
         $authorization = $authorization ?? 'DSN ' . $cfg['dsn'];
         $cooldownKey = self::cooldownKey($url, $authorization);
+        if ((self::$unavailableUntil[$cooldownKey] ?? 0) > self::clock()) {
+            self::diagnostic('unavailable');
+            return null;
+        }
         if (self::pauseDeadline($cooldownKey) > self::clock()) {
             self::diagnostic('paused', 429);
             return null;
@@ -733,10 +754,15 @@ class ErrTap
             $idempotencyKey = uniqid('', true);
         }
         for ($attempt = 0; $attempt <= self::TRANSPORT_RETRIES; $attempt++) {
+            $remainingMs = (int) floor(($deadline - microtime(true)) * 1000);
+            if ($remainingMs < 1) {
+                self::diagnostic('flush_timeout');
+                return null;
+            }
             $response = null;
             $retryAfter = $reason = null;
             try {
-                $status = self::sendOnce($url, $body, $authorization, $idempotencyKey, $response, $retryAfter, $reason);
+                $status = self::sendOnce($url, $body, $authorization, $idempotencyKey, $response, $retryAfter, $reason, $remainingMs);
             } catch (Throwable $ignored) {
                 $status = 0; // never crash the host app over telemetry
             }
@@ -758,7 +784,9 @@ class ErrTap
                 return null;
             }
             $backoff = 0.2 * ($attempt + 1);
-            if ($attempt >= self::TRANSPORT_RETRIES || microtime(true) + $backoff >= $deadline) {
+            if ($immediate || $attempt >= self::TRANSPORT_RETRIES || microtime(true) + $backoff >= $deadline) {
+                // A stalled endpoint must not consume the timeout on every job.
+                if ($immediate) self::$unavailableUntil[$cooldownKey] = self::clock() + 10;
                 self::diagnostic('unavailable', $status);
                 return null;
             }
@@ -768,7 +796,7 @@ class ErrTap
     }
 
     /** @return int HTTP status, or 0 on a network error */
-    private static function sendOnce(string $url, string $body, string $authorization, string $idempotencyKey, &$response = null, ?string &$retryAfter = null, ?string &$reason = null): int
+    private static function sendOnce(string $url, string $body, string $authorization, string $idempotencyKey, &$response = null, ?string &$retryAfter = null, ?string &$reason = null, int $remainingMs = 3000): int
     {
         $ch = curl_init($url);
         if ($ch === false) {
@@ -789,8 +817,8 @@ class ErrTap
                 return strlen($line);
             },
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT_SECONDS,
-            CURLOPT_TIMEOUT => self::REQUEST_TIMEOUT_SECONDS,
+            CURLOPT_CONNECTTIMEOUT_MS => min($remainingMs, 1000 * self::CONNECT_TIMEOUT_SECONDS),
+            CURLOPT_TIMEOUT_MS => min($remainingMs, 1000 * self::REQUEST_TIMEOUT_SECONDS),
         ]);
         $response = curl_exec($ch);
         $status = curl_errno($ch) !== 0 ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

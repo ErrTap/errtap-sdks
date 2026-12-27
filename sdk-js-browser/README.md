@@ -240,3 +240,7 @@ Set `sessions: true` to emit one anonymous `errtap.session` log per initializati
 Call `addBreadcrumb('checkout opened', { step: 1 })` before important actions. Up to 20 recent entries are attached to the next errors. Only use non-sensitive labels and small payloads.
 
 Browser clients also try to flush the memory buffer on the browser's online event.
+
+## Unreleased delivery fixes
+
+Use `await flush()` to wait for outstanding requests and eligible buffered retries. Server pauses still apply. Reusing an object in user and context fields preserves both copies. Actual cycles are marked `[Circular]`. Capturing a thrown value with inaccessible properties uses a safe fallback.
