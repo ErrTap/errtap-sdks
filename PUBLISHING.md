@@ -4,6 +4,8 @@
 
 | Package | Previous | Published | Changes |
 |---|---|---|---|
+| @errtap/next | 0.7.0 | 0.7.1 | Keep route paths for repeated browser chunk names, bound map upload memory and fail the build on incomplete uploads or cleanup errors |
+| @errtap/cli | 0.3.0 | 0.3.1 | Share Next.js map handling and detect the default Webpack compiler in Next.js 15 during setup |
 | errtap/laravel | 0.5.0 | 0.6.0 | Report recognized exception causes and omit original exception and queue failure text by default |
 | github.com/ErrTap/errtap-sdks/sdk-go | 0.2.0 | 0.3.0 | Classify wrapped errors and panics and omit their original text by default |
 
@@ -75,6 +77,8 @@ Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.3.0` on 27 December 2026. The 
 After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
 
 ## CLI release
+
+Verified [`@errtap/cli@0.3.1`](https://www.npmjs.com/package/@errtap/cli/v/0.3.1) and [`@errtap/next@0.7.1`](https://www.npmjs.com/package/@errtap/next/v/0.7.1) on 27 December 2026. The public archives matched the tested packages byte for byte. A clean installation enabled Next.js 15 server maps and kept separate paths for repeated browser chunk names.
 
 Verified [`@errtap/cli@0.3.0`](https://www.npmjs.com/package/@errtap/cli/v/0.3.0) on 26 December 2026. The packed archive passed the CLI specs on Node.js 22, 24 and 26. The registry integrity matched the tested archive. An interrupted install restored the manifest and lockfile.
 

@@ -21,10 +21,10 @@
 For **Next.js, Vite, Node.js or Expo**, run the [ErrTap CLI](./sdk-cli) in your app directory with Node.js 22.12 or later.
 
 ```sh
-npx @errtap/cli@0.3.0 init
+npx @errtap/cli@0.3.1 init
 ```
 
-The wizard detects your framework, connects your project and installs the SDK. Run `npx @errtap/cli@0.3.0 doctor` to check your credentials without sending an event.
+The wizard detects your framework, connects your project and installs the SDK. Run `npx @errtap/cli@0.3.1 doctor` to check your credentials without sending an event.
 
 [Other package managers](./sdk-cli#run-from-the-app-directory) · [Upgrade an existing installation](https://docs.errtap.com/cli#upgrade-an-existing-installation) · [Keep your Sentry SDK](https://docs.errtap.com/platforms/sentry-sdks)
 
@@ -36,7 +36,7 @@ Next.js builds can upload browser and server maps together. A browser chunk name
 | --- | --- | --- | --- | --- |
 | [`@errtap/browser`](./sdk-js-browser) | Browser JS | 0.6.3 | `npm install @errtap/browser@0.6.3` | [Browser](https://docs.errtap.com/platforms/browser) |
 | [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM) | 0.5.3 | `npm install @errtap/node@0.5.3` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
-| [`@errtap/next`](./sdk-next) | Next.js 13+ | 0.7.0 | `npm install @errtap/next@0.7.0` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
+| [`@errtap/next`](./sdk-next) | Next.js 13+ | 0.7.1 | `npm install @errtap/next@0.7.1` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
 | [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.3 | `npm install @errtap/nestjs@0.5.3` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
 | [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+ / Expo | 0.5.5 | `npm install @errtap/react-native@0.5.5` | [React Native](https://docs.errtap.com/platforms/react-native) |
 | [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.6.0 | `composer require errtap/laravel:0.6.0` | [Laravel](https://docs.errtap.com/platforms/laravel) |
@@ -53,7 +53,7 @@ For Go, commit the resolved version in your app’s `go.mod` for reproducible bu
 Compare installed and published versions in **Project settings → SDK health**. The source here can include changes ahead of a release.
 
 ```sh
-npx @errtap/cli@0.3.0 upgrade --dry-run
+npx @errtap/cli@0.3.1 upgrade --dry-run
 ```
 
 For Next.js server source maps, add `--sourcemaps` to the preview. Review the changes before removing `--dry-run`.
