@@ -11,13 +11,25 @@ import { basename, dirname, join, relative, sep } from 'node:path';
  */
 export function linkMaps(chunks, maps, nextDir) {
   const byPath = new Map(maps.map((m) => [m.path, m]));
-  let byDebugId;
+  // Identical chunks may carry the same debug ID across multiple routes.
+  // A repeated ID alone is insufficient to identify a map.
+  const byDebugId = new Map();
+  const byDirectory = new Map();
+  function indexUnique(index, key, map) {
+    index.set(key, index.has(key) ? null : map);
+  }
+  for (const map of maps) if (map.debugId) {
+    indexUnique(byDebugId, map.debugId, map);
+    indexUnique(byDirectory, JSON.stringify([dirname(map.path), map.debugId]), map);
+  }
   const used = new Set();
   const linked = [];
-  const counts = new Map();
+  // A sibling without a map must not fall back to another route's map.
+  const paths = new Map();
+  for (const { path } of chunks) indexUnique(paths, basename(path), path);
   function add(chunk, info) {
     const filename = basename(chunk);
-    counts.set(filename, (counts.get(filename) ?? 0) + 1);
+    if (paths.get(filename) !== chunk) indexUnique(paths, filename, chunk);
     linked.push({ filename, chunk, ...info });
   }
   for (const { path, text } of chunks) {
@@ -25,11 +37,9 @@ export function linkMaps(chunks, maps, nextDir) {
     const last = (key) => [...tail.matchAll(new RegExp(`^//[#@] ${key}=(\\S+)`, 'gm'))].pop()?.[1];
     const url = last('sourceMappingURL');
     let map = url && byPath.get(join(dirname(path), decode(url.split(/[?#]/)[0])));
-    if (!map && last('debugId')) {
-      byDebugId ??= new Map(maps.map((m) => [m.debugId, m]));
-      map = byDebugId.get(last('debugId'));
-    }
-    map ||= byPath.get(`${path}.map`);
+    const id = last('debugId');
+    map ||= byDebugId.get(id) || byPath.get(`${path}.map`);
+    if (!map && id) map = byDirectory.get(JSON.stringify([dirname(path), id]));
     if (!map) continue;
     used.add(map);
     add(path, map);
@@ -40,7 +50,7 @@ export function linkMaps(chunks, maps, nextDir) {
   // Keep the runtime chunk path for collisions, even for renamed Turbopack maps.
   if (nextDir) {
     for (const file of linked) {
-      if (counts.get(file.filename) > 1) file.filename = relative(nextDir, file.chunk).split(sep).join('/');
+      if (paths.get(file.filename) === null) file.filename = relative(nextDir, file.chunk).split(sep).join('/');
     }
   }
   return linked;

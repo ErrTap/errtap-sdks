@@ -452,3 +452,22 @@ test("Next browser collisions use the chunk path including renamed Turbopack map
   await run("sourcemaps upload .next", env);
   assert.deepEqual(calls[2].body.files.map(f => f.filename).sort(), ["static/app/a/page.js", "static/app/b/page.js"]);
 });
+
+test("repeated Next debug IDs stay on their own route and unmapped siblings get no fallback", async t => {
+  const { env, calls, write, run } = await fixture(t);
+  for (const route of ["a", "b"]) {
+    write(".next/static/" + route + "/page.js", "//# debugId=build-id");
+    write(".next/static/" + route + (route === "a" ? "/page.js.map" : "/other.js.map"), map.replace("app.ts", route + ".ts"));
+  }
+  write(".next/static/a/only.js", "code");
+  write(".next/static/a/only.js.map", map);
+  write(".next/static/b/only.js", "no map");
+  await run("sourcemaps upload .next", env);
+  const files = calls[2].body.files;
+  assert.equal(files.length, 3);
+  for (const route of ["a", "b"]) {
+    const file = files.find(f => f.filename === "static/" + route + "/page.js");
+    assert.equal(JSON.parse(file.map).sources[0], "src/" + route + ".ts");
+  }
+  assert.ok(files.some(f => f.filename === "static/a/only.js"));
+});
