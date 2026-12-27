@@ -14,7 +14,8 @@
 // The release MUST match what the client and server SDKs send, or
 // events tagged with a different release won't find these maps and stay minified.
 
-import { open, readdir, readFile, unlink } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, open, readdir, readFile, unlink } from 'node:fs/promises';
 import { join, basename, dirname, relative, sep } from 'node:path';
 import { resolveDsn } from '@errtap/node';
 
@@ -77,14 +78,30 @@ function decode(url) {
   }
 }
 
+const digest = text => createHash('sha256').update(text).digest('hex');
+
 export function mapInfo(path, text, parsed) {
-  return { path, debugId: parsed.debugId || parsed.debug_id,
+  return { path, digest: digest(text), debugId: parsed.debugId || parsed.debug_id,
     bytes: Buffer.byteLength(text), escapedBytes: Buffer.byteLength(JSON.stringify(text)) };
+}
+
+async function verifiedMap(info) {
+  if (!(await lstat(info.path)).isFile()) throw new Error('Expected a regular map file: ' + info.path);
+  const text = await readFile(info.path, 'utf8');
+  if (digest(text) !== info.digest) throw new Error('Source map changed during upload: ' + info.path);
+  return text;
+}
+
+export async function removeMaps(maps) {
+  for (const info of maps) {
+    await verifiedMap(info);
+    await unlink(info.path);
+  }
 }
 
 export async function loadBatch(batch) {
   const files = [];
-  for (const { filename, path } of batch) files.push({ filename, map: await readFile(path, 'utf8') });
+  for (const info of batch) files.push({ filename: info.filename, map: await verifiedMap(info) });
   return files;
 }
 
@@ -130,6 +147,7 @@ async function walk(dir, optional = true) {
   const found = [];
   let entries;
   try {
+    if ((await lstat(dir)).isSymbolicLink()) throw new Error('Unexpected symlink in build: ' + dir);
     entries = await readdir(dir, { withFileTypes: true });
   } catch (error) {
     if (optional && error.code === 'ENOENT') return [];
@@ -156,6 +174,7 @@ async function main() {
   const arg = process.argv[2];
   const nextDir = arg && !arg.startsWith('-') ? arg : '.next';
 
+  if (!(await lstat(nextDir)).isDirectory()) throw new Error('Expected a build directory: ' + nextDir);
   const staticDir = join(nextDir, 'static');
   const paths = await walk(staticDir);
   const mapPaths = paths.filter(p => p.endsWith('.map'));
@@ -225,7 +244,7 @@ async function main() {
   }
 
   // Remove the maps from the build output so source isn't publicly served.
-  for (const path of mapPaths) await unlink(path);
+  await removeMaps(maps);
   console.log(
     `[errtap] uploaded ${uploaded} sourcemaps for release "${release}" (${browserCount} browser, ${files.length - browserCount} server) and removed the browser maps from the build.`,
   );

@@ -1,8 +1,8 @@
-import { lstat, readdir, readFile, unlink } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { connect } from './connection.mjs';
 export { batches } from './link.mjs';
-import { batches, footer, linkMaps, loadBatch, mapInfo, serverFile } from './link.mjs';
+import { batches, footer, linkMaps, loadBatch, mapInfo, removeMaps, serverFile } from './link.mjs';
 import { bar, bytes, dim, intro, item, outro, spin, step, table } from './terminal.mjs';
 
 async function walk(dir) {
@@ -70,7 +70,7 @@ async function collect(input, options) {
     }
   }
   if (!files.length) throw new Error('No JavaScript source maps found. Enable source maps and build first.');
-  return { files, cleanup: maps.map(m => m.path) };
+  return { files, cleanup: maps };
 }
 
 export async function uploadMaps(input, options, config) {
@@ -105,7 +105,7 @@ export async function uploadMaps(input, options, config) {
   step('Uploaded');
   item('ok', 'Uploaded ' + count + ' for ' + release + ' to project ' + project + dim('  ' + ((Date.now() - started) / 1000).toFixed(1) + 's'));
   if (options.delete) {
-    for (const path of cleanup) await unlink(path);
+    await removeMaps(cleanup);
     item('ok', 'Removed ' + cleanup.length + ' public ' + (cleanup.length === 1 ? 'map' : 'maps') + ' from the build');
   }
   outro('Traces for ' + release + ' now resolve to your source.');

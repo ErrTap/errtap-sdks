@@ -31,7 +31,7 @@ function generate(glueFile) {
     const uploader = readFileSync(join(SDK, 'sdk-next/upload-sourcemaps.mjs'), 'utf8');
     const helpers = uploader.match(/\/\*\*\n \* Pair every map[\s\S]*?(?=async function walk\()/)?.[0];
     if (!helpers?.includes('export function serverFile')) throw new Error('Missing Next.js map helpers');
-    return "// GENERATED from sdk-next/upload-sourcemaps.mjs by sdk/sync.mjs\nimport { open, readFile } from 'node:fs/promises';\nimport { basename, dirname, join, sep } from 'node:path';\n\n" + helpers.trimEnd() + '\n';
+    return "// GENERATED from sdk-next/upload-sourcemaps.mjs by sdk/sync.mjs\nimport { createHash } from 'node:crypto';\nimport { lstat, open, readFile, unlink } from 'node:fs/promises';\nimport { basename, dirname, join, sep } from 'node:path';\n\n" + helpers.trimEnd() + '\n';
   }
   if (glueFile === 'telemetry.js') return '// GENERATED from sdk-js/telemetry.js by sdk/sync.mjs\n' + telemetry;
   const helpers = telemetry.replace('export function createDelivery', 'function createDelivery')

@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdir, mkdtemp, writeFile, rm, access } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, rm, access, symlink } from 'node:fs/promises';
 
 const script = fileURLToPath(new URL('./upload-sourcemaps.mjs', import.meta.url));
 async function fixture(t) {
@@ -24,13 +24,14 @@ async function fixture(t) {
     }
     global.fetch = async (_, {body}) => {
       const {files} = JSON.parse(body);
+      if (process.env.REPLACE) await fs.writeFile('static/a.js.map', 'new build');
       console.log(JSON.stringify(files.map(f => f.filename)));
       return Response.json({ uploaded: process.env.PARTIAL ? 0 : files.length });
     };`);
   const run = overrides => promisify(execFile)(process.execPath, ['--import', './mock.mjs', script, '.'], {
     cwd: dir, env: { ERRTAP_DSN: 'https://et_local@localhost/1', ERRTAP_AUTH_TOKEN: 'test', ERRTAP_RELEASE: 'test', ...overrides },
   });
-  return { add, run, exists: path => access(join(dir, path)) };
+  return { dir, add, run, exists: path => access(join(dir, path)) };
 }
 
 test('same browser/server basename uses separate keys and only browser maps are removed', async t => {
@@ -60,4 +61,13 @@ test('cleanup, discovery and receipt failures fail the build', async t => {
   await assert.rejects(run({ DENY: 'yes', ERRTAP_AUTH_TOKEN: '' }), /unlink denied/);
   await add('server');
   await assert.rejects(run(), /ENOTDIR/);
+});
+
+test('does not follow build root links or delete replacements made during upload', async t => {
+  const { dir, add, run, exists } = await fixture(t);
+  await add('static/a.js.map');
+  await assert.rejects(run({ REPLACE: 'yes' }), /changed during upload/);
+  await exists('static/a.js.map');
+  await symlink(join(dir, 'static'), join(dir, 'server'), 'dir');
+  await assert.rejects(run(), /Unexpected symlink/);
 });
