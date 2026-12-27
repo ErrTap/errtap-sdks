@@ -2,13 +2,13 @@
 
 React Native SDK for [ErrTap](https://www.errtap.com). Captures uncaught JavaScript errors in React Native and Expo apps, keeps fatal crash reports that couldn't be sent in time, and sends structured logs. Includes a source-map uploader. No dependencies.
 
-- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.5)
+- Package: [`@errtap/react-native` v0.5.5](https://www.npmjs.com/package/@errtap/react-native/v/0.5.5)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## Install
 
 ```bash
-npm install @errtap/react-native
+npm install @errtap/react-native@0.5.5
 # optional, for offline crash persistence
 npm i @react-native-async-storage/async-storage
 ```
@@ -101,8 +101,7 @@ npx react-native bundle --platform android --dev false \
   --bundle-output index.android.bundle \
   --sourcemap-output index.android.bundle.map
 
-ERRTAP_AUTH_TOKEN=<upload-token> \
-ERRTAP_DSN=https://et_<key>@<host>/<project> \
+# Set ERRTAP_AUTH_TOKEN and the full ERRTAP_DSN in CI.
 ERRTAP_RELEASE=1.0.0 \
   npx errtap-upload-sourcemaps --sourcemap index.android.bundle.map
 ```
@@ -172,7 +171,7 @@ Buffered sends keep their original keys. New events can overtake a failed event.
 
 For monthly quota and priority reserve responses, the SDK caps the pause at one hour so an upgrade can take effect before the monthly reset. Other limits honor the full `Retry-After`. Events that would expire during a pause are dropped with `retry_window_exceeded`. Short pauses preserve the queue. Counters describe outcomes, so a buffered event can later also count as accepted.
 
-With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four failed attempts or seven days when next checked. A busy transport or server pause does not consume an attempt. A delay saved by an older SDK without a rate limit reason applies only to that saved crash.
+With `storage`, the latest fatal crash has its own persistent slot. A launch or `flush()` retries it after the server’s delay, with the original key and project. The SDK discards it after four failed attempts or seven days when next checked. In v0.5.5, a busy transport or server pause does not consume an attempt. A delay saved by an older SDK without a rate limit reason applies only to that saved crash.
 
 Use `startSpan('load basket', 'db.query')` or `startSpan('checkout', 'custom')` to time an operation, then call `span?.end()` or `span?.end('error')`. Pass `span?.context` to an error capture to correlate the two. The span emits one `errtap.span` log, which counts toward log usage. Avoid SQL text, query strings and identifiers in span names.
 

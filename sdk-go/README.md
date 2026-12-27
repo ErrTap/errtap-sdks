@@ -2,13 +2,13 @@
 
 Report errors, panics, structured logs and operation timings from Go 1.22+ services and workers. The SDK uses only the standard library.
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.2.0)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go` v0.2.0](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0)
 - [Go integration guide](https://docs.errtap.com/platforms/go)
 
 ## Install
 
 ```bash
-go get github.com/ErrTap/errtap-sdks/sdk-go
+go get github.com/ErrTap/errtap-sdks/sdk-go@v0.2.0
 ```
 
 The import path uses the public SDK mirror and the package name is `errtap`.
@@ -147,6 +147,6 @@ After stopping incoming work, call `Flush` with a fresh shutdown context. It wai
 
 Run `go vet ./...` and `go test -race ./...` here. Tests use local HTTP servers and in-memory transports.
 
-The Go module lives in a subdirectory of [ErrTap/errtap-sdks](https://github.com/ErrTap/errtap-sdks). After CI and source sync, verify the mirror commit, then tag that commit with the module prefix, for example `sdk-go/v0.1.0`. Match the tag to `Version` in `errtap.go`. Verify installation in a clean module without a replacement before adding the release to the published SDK catalog.
+The Go module lives in a subdirectory of [ErrTap/errtap-sdks](https://github.com/ErrTap/errtap-sdks). After CI and source sync, verify the mirror commit, then tag that commit as `sdk-go/vX.Y.Z`. Match the tag to `Version` in `errtap.go`. Verify installation in a clean module without a replacement before adding the release to the published SDK catalog.
 
 [MIT license](./LICENSE)

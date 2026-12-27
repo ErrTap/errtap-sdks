@@ -1,14 +1,14 @@
 # errtap/laravel
 
-Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. No Composer dependencies.
+Laravel SDK for [ErrTap](https://www.errtap.com). Reports exceptions and structured logs, flags slow queries and N+1 queries, and sends queue diagnostics (job lifecycles, queue depth and unique-lock scans) to the project's **Queues** page. Requires PHP 8.1+ with the `curl` and `mbstring` extensions.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.5.0)
+- Package: [`errtap/laravel` v0.5.0](https://packagist.org/packages/errtap/laravel#v0.5.0)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## Install
 
 ```bash
-composer require errtap/laravel
+composer require errtap/laravel:0.5.0
 ```
 
 **Protect sensitive data.** In 0.4.1 and later, set `ERRTAP_SCRUB_SENSITIVE=true` to redact a sensitive field even when its value is an array, such as a list of authorization headers or cookies. In 0.4.0 those values can remain visible. Upgrade, refresh cached configuration and restart long-running workers. Keep raw credentials out of event messages and SQL.
@@ -157,13 +157,13 @@ ERRTAP_QUEUE_CONTROL_TOKEN=<upload-token>   # Project settings → Upload tokens
 Set `ERRTAP_RELEASE` in each deploy. To mark a deploy from CI, POST to `/ingest/release` with an upload token (needs a plan with release health). Regression detection compares releases you've registered this way; see [Releases](https://docs.errtap.com/concepts/releases):
 
 ```bash
-curl -X POST https://<host>/ingest/release \
+curl -fsS -X POST "${ERRTAP_ORIGIN:?Set the ingest origin from your DSN}/ingest/release" \
   -H "Authorization: Bearer $ERRTAP_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"version":"1.4.3","environment":"production"}'
 ```
 
-For front-end assets built with Vite, use [`@errtap/browser`](../sdk-js-browser) and its source-map upload.
+For front-end assets built with Vite, use [`@errtap/browser`](https://docs.errtap.com/platforms/browser) and its source-map upload.
 
 ## Cron heartbeats
 

@@ -2,14 +2,14 @@
 
 Browser SDK for [ErrTap](https://www.errtap.com). Captures uncaught errors and unhandled promise rejections, sends structured logs and user feedback, and reports Core Web Vitals from real visitors. No dependencies.
 
-- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source v0.6.3)
+- Package: [`@errtap/browser` v0.6.3](https://www.npmjs.com/package/@errtap/browser/v/0.6.3)
 - Docs: [docs.errtap.com/platforms/browser](https://docs.errtap.com/platforms/browser)
 - Using Next.js? Install [`@errtap/next`](../sdk-next) instead; it wraps this package.
 
 ## Install
 
 ```bash
-npm install @errtap/browser
+npm install @errtap/browser@0.6.3
 ```
 
 ## Quick start
@@ -93,7 +93,7 @@ Levels: `debug`, `info`, `warn` (alias `warning`), `error`. Logs appear on the p
 
 ## User feedback
 
-Ask users what they were doing when something broke. Feedback is linked to the last error the SDK sent unless you pass an `eventId`.
+Feedback defaults to the most recent capture on the page. In v0.6.3, the SDK clears the ID if delivery is rejected or the event is discarded. For a form submitted later, save the ID for that error and pass it explicitly.
 
 ```js
 import { captureException, captureFeedback, lastEventId } from '@errtap/browser';
@@ -101,10 +101,12 @@ import { captureException, captureFeedback, lastEventId } from '@errtap/browser'
 try {
   await checkout();
 } catch (error) {
-  captureException(error);
+  const delivery = captureException(error);
   const eventId = lastEventId();
-  // later, from your own feedback form:
-  await captureFeedback({ message: 'The pay button did nothing', email: 'user@example.com', eventId });
+  await delivery;
+  if (eventId && eventId === lastEventId()) {
+    await captureFeedback({ message: 'The pay button did nothing', eventId });
+  }
 }
 ```
 
@@ -143,13 +145,15 @@ Notes:
 Minified stack traces are de-minified when ErrTap has the source maps for the event's `release`.
 
 1. Emit source maps from your bundler (Vite `build.sourcemap: true`, webpack `devtool: 'source-map'`).
-2. After each build, upload the `.js.map` files under the same `release` you pass to `init`, then delete them from the deployed output.
+2. After each build, upload the `.js.map` files under the same `release` you pass to `init`. The example uses `jq` to encode the map as a JSON string. Remove the maps from the public build output before deploying.
 
 ```bash
-curl -X POST https://<host>/ingest/sourcemaps \
-  -H "Authorization: Bearer $ERRTAP_AUTH_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"release":"1.4.3","files":[{"filename":"app.min.js","map":"<contents of app.min.js.map>"}]}'
+# Set ERRTAP_ORIGIN to your DSN origin, for example https://api.errtap.com.
+jq -n --rawfile map app.min.js.map \
+  '{release:"1.4.3",files:[{filename:"app.min.js",map:$map}]}' |
+  curl -fsS "${ERRTAP_ORIGIN:?Set the ingest origin}/ingest/sourcemaps" \
+    -H "Authorization: Bearer $ERRTAP_AUTH_TOKEN" \
+    -H "Content-Type: application/json" --data-binary @-
 ```
 
 - `filename` is the basename of the minified `.js` file, not the `.map`.

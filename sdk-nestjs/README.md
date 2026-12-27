@@ -2,13 +2,13 @@
 
 NestJS SDK for [ErrTap](https://www.errtap.com). A module that initializes [`@errtap/node`](../sdk-node) and registers a global exception filter, so unhandled exceptions are reported and Nest still renders its normal error response.
 
-- Package: [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) (source v0.5.3)
+- Package: [`@errtap/nestjs` v0.5.3](https://www.npmjs.com/package/@errtap/nestjs/v/0.5.3)
 - Docs: [docs.errtap.com/platforms/nestjs](https://docs.errtap.com/platforms/nestjs)
 
 ## Install
 
 ```bash
-npm install @errtap/nestjs
+npm install @errtap/nestjs@0.5.3
 ```
 
 npm installs `@errtap/node@^0.5.3` with this release.
@@ -40,6 +40,7 @@ export class AppModule {}
 
 - `HttpException`s with a status below 500 (validation errors, `NotFoundException`, `UnauthorizedException`, …) are **not** reported.
 - Everything else, including `5xx` `HttpException`s and plain errors, is reported. Non-`Error` values are wrapped in an `Error`.
+- For HTTP errors, the filter adds the matched route template when available. It also reads validated request and trace IDs from `x-request-id` and `traceparent`.
 - The filter then calls Nest's `BaseExceptionFilter`, so responses are unchanged.
 
 The underlying Node SDK also reports uncaught exceptions and unhandled rejections outside the request cycle.
@@ -154,7 +155,7 @@ Delivery counters are available from 0.5.1. The retry behavior below applies fro
 | `deliveryStats` | Set to `true` to count outcomes locally. Import `getDeliveryStats` from the SDK and read `getDeliveryStats()?.error?.accepted ?? 0`. It returns a snapshot since `init`, or `undefined` when disabled. No payloads or extra requests are collected. |
 | `bufferOffline` | Keep up to 20 errors and logs in memory. When full, an incoming error can displace the oldest waiting log (`evicted_for_error`). Otherwise the new event is dropped (`buffer_full`). Call `flush()` when connectivity returns or after `Retry-After`. Closing the process or calling `init` clears the queue. |
 
-Errors and logs retry independently, so a slow log request cannot stall error delivery. The SDK reserves one of the 100 error request slots for a fatal crash. The wrapper reports its own `sdkVersion` and the underlying package as `transportName` and `transportVersion`.
+Errors and logs retry independently, so a slow log request cannot stall error delivery. The SDK reserves one of the 100 error request slots for a fatal crash. Since v0.5.3, the wrapper reports its own `sdkVersion` and the underlying package as `transportName` and `transportVersion`.
 
 Buffered sends keep their original keys. New events can overtake a failed event. New arrivals trigger retries of eligible buffered items with exponential backoff and jitter up to one minute. An explicit `flush()` skips this local delay and still respects server pauses. The SDK checks expiry on retry and drops events after one hour, or once the server has answered four send rounds over at least ten minutes. Rounds that never reach the server do not count.
 

@@ -2,13 +2,13 @@
 
 ASP.NET Core SDK for [ErrTap](https://www.errtap.com). Middleware that reports unhandled exceptions, a client for manual capture and structured logs, and a static facade for code outside dependency injection. No dependencies beyond the ASP.NET Core shared framework.
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.3.2)
+- Package: [`ErrTap` v0.3.2](https://www.nuget.org/packages/ErrTap/0.3.2)
 - Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
 
 ## Install
 
 ```bash
-dotnet add package ErrTap
+dotnet add package ErrTap --version 0.3.2
 ```
 
 ## Quick start
@@ -32,11 +32,13 @@ app.MapGet("/", () => "ok");
 app.Run();
 ```
 
+Set `ErrTap__Dsn` in the environment or add the following to `appsettings.json`.
+
 ```json
-// appsettings.json (or an environment variable such as ErrTap__Dsn)
 {
   "ErrTap": {
-    "Dsn": "https://et_<key>@<host>/<project>"
+    "Dsn": "https://et_<key>@<host>/<project>",
+    "Release": "1.4.3"
   }
 }
 ```
@@ -122,7 +124,7 @@ Not available in this SDK. Collect feedback in the browser with [`@errtap/browse
 Set `Release` per deploy and mark deploys from CI with an upload token (Project settings → Upload tokens):
 
 ```bash
-curl -X POST https://<host>/ingest/release \
+curl -fsS -X POST "${ERRTAP_ORIGIN:?Set the ingest origin from your DSN}/ingest/release" \
   -H "Authorization: Bearer $ERRTAP_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"version":"1.4.3","environment":"production"}'

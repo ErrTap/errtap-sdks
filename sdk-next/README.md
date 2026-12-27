@@ -2,13 +2,13 @@
 
 Next.js SDK for [ErrTap](https://www.errtap.com). Reports errors from both sides of an App Router app: the browser (through [`@errtap/browser`](../sdk-js-browser)) and the Node.js server (through [`@errtap/node`](../sdk-node)). Includes a request-error hook, Core Web Vitals, and a source-map uploader.
 
-- Package: [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) (source v0.7.0)
+- Package: [`@errtap/next` v0.7.0](https://www.npmjs.com/package/@errtap/next/v/0.7.0)
 - Docs: [docs.errtap.com/platforms/nextjs](https://docs.errtap.com/platforms/nextjs)
 
 ## Install
 
 ```bash
-npm install @errtap/next
+npm install @errtap/next@0.7.0
 ```
 
 npm installs `@errtap/browser@^0.6.3` and `@errtap/node@^0.5.3` with this release.
@@ -32,7 +32,7 @@ export async function register() {
   init({
     dsn: process.env.ERRTAP_DSN, // https://et_<key>@<host>/<project>
     environment: process.env.NODE_ENV,
-    release: process.env.VERCEL_GIT_COMMIT_SHA,
+    release: process.env.ERRTAP_RELEASE || process.env.NEXT_PUBLIC_ERRTAP_RELEASE || process.env.VERCEL_GIT_COMMIT_SHA,
   });
 }
 
@@ -43,7 +43,7 @@ export async function onRequestError(error: unknown, request: any, context: any)
 }
 ```
 
-`onRequestError` reports errors thrown while rendering Server Components, in Route Handlers and in Server Actions. It records the request path and method plus Next's route context (`routerKind`, `routePath`, `routeType`, `renderSource`, `renderType`, `revalidateReason`). Request headers are never included, because they can carry credentials.
+`onRequestError` reports errors thrown while rendering Server Components, in Route Handlers and in Server Actions. It records the request path and method plus Next's route context (`routerKind`, `routePath`, `routeType`, `renderSource`, `renderType`, `revalidateReason`). The hook extracts validated request and trace IDs from `x-request-id` and `traceparent`. It omits the raw headers and strips the query and fragment from the path.
 
 The server `init` defaults `exitOnFatal` to `false` so Next keeps control of the process.
 
@@ -60,7 +60,7 @@ if (process.env.NEXT_PUBLIC_ERRTAP_DSN) {
     dsn: process.env.NEXT_PUBLIC_ERRTAP_DSN,
     environment: process.env.NODE_ENV,
     // must match the release the source maps are uploaded under
-    release: process.env.NEXT_PUBLIC_ERRTAP_RELEASE ?? process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
+    release: process.env.NEXT_PUBLIC_ERRTAP_RELEASE || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
   });
 }
 ```
@@ -88,7 +88,8 @@ Both `init` functions take the options of the package they wrap.
 | --- | --- | --- |
 | `ERRTAP_DSN` | server, build | DSN for the Node SDK; also tells the uploader which host to use |
 | `NEXT_PUBLIC_ERRTAP_DSN` | browser | DSN for the browser SDK (same or a separate project) |
-| `NEXT_PUBLIC_ERRTAP_RELEASE` | browser, build | Release tag shared by browser events and uploaded source maps |
+| `NEXT_PUBLIC_ERRTAP_RELEASE` | browser, server, build | Set this to the same release ID at build time and at runtime. |
+| `ERRTAP_RELEASE` | server, build | Optional override for the server and uploader. If set, use the same value as `NEXT_PUBLIC_ERRTAP_RELEASE`. |
 | `ERRTAP_AUTH_TOKEN` | build only | Upload token for source maps. A secret: never prefix it with `NEXT_PUBLIC_` |
 
 The DSN is a write-only key, so exposing it through `NEXT_PUBLIC_` is expected. Keep real values in `.env.local` or your host's environment settings.
@@ -129,7 +130,7 @@ import { captureFeedback } from '@errtap/next/client';
 await captureFeedback({ message: 'Checkout froze', email });
 ```
 
-Feedback links to the last error the browser SDK sent unless you pass `eventId`.
+The client defaults to the most recent capture on the page. A rejected or discarded event loses its automatic link. Pass an explicit `eventId` for feedback on an earlier error.
 
 ## Web Vitals
 
@@ -144,7 +145,7 @@ Each vitals report counts as one event toward your monthly quota.
 
 ## Source maps and releases
 
-Production bundles are minified. ErrTap de-minifies browser and server stack frames at ingest when three things line up:
+Starting with v0.7.0, the uploader includes application source from server maps as well as browser maps. ErrTap de-minifies browser and server stack frames at ingest when three things line up:
 
 1. **The build emits source maps:**
 
@@ -168,13 +169,13 @@ Production bundles are minified. ErrTap de-minifies browser and server stack fra
 
    Turbopack writes server maps by default. With `next build --webpack`, turn them on with `experimental: { serverSourceMaps: true }`.
 
-   Maps include your original source, now including server code. Keep secrets in environment variables, not in source.
+   Review server source before enabling uploads. Keep secrets in environment variables.
 
 3. **Events and maps share a release.** The uploader reads the release from `ERRTAP_RELEASE`, then `NEXT_PUBLIC_ERRTAP_RELEASE`, then `VERCEL_GIT_COMMIT_SHA`. Give both the client and server `init` the same value.
 
-The uploader also reads `ERRTAP_DSN` or `NEXT_PUBLIC_ERRTAP_DSN` (to find the host), `ERRTAP_AUTH_TOKEN` (the upload token) and, for a bare-key DSN only, `ERRTAP_ENDPOINT`. If the token, DSN or release is missing, it still deletes the maps and logs that the upload was skipped, so source is never published by accident.
+The uploader also reads `ERRTAP_DSN` or `NEXT_PUBLIC_ERRTAP_DSN` (to find the host), `ERRTAP_AUTH_TOKEN` (the upload token) and, for a bare-key DSN only, `ERRTAP_ENDPOINT`. If the token, DSN or release is missing, it removes the browser maps, keeps the server maps and logs that the upload was skipped.
 
-Create the upload token under **Project settings → Upload tokens**. Source map uploads need a plan with release health.
+Create the upload token under **Project settings → Upload tokens**. All plans support source map uploads. Marking a deployment requires release health.
 
 ## Cron heartbeats
 
