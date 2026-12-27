@@ -21,12 +21,12 @@
 For **Next.js, Vite, Node.js or Expo**, run the [ErrTap CLI](./sdk-cli) in your app directory with Node.js 22.12 or later.
 
 ```sh
-npx @errtap/cli@0.3.1 init
+npx @errtap/cli@0.3.2 init
 ```
 
 The wizard detects your framework, installs the SDK and opens your browser so you can sign in and pick a project. New to ErrTap? [Create an account](https://app.errtap.com/signup) first.
 
-Run `npx @errtap/cli@0.3.1 doctor` to check your credentials without sending an event.
+Run `npx @errtap/cli@0.3.2 doctor` to check your credentials without sending an event.
 
 [Other package managers](./sdk-cli#run-from-the-app-directory) · [Upgrade an existing installation](https://docs.errtap.com/cli#upgrade-an-existing-installation) · [Keep your Sentry SDK](https://docs.errtap.com/platforms/sentry-sdks)
 
@@ -36,14 +36,14 @@ Every package README has the same shape: what it reports, install, set up, check
 
 | Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |
-| [`@errtap/browser`](./sdk-js-browser) | Browser JS | 0.6.3 | `npm install @errtap/browser@0.6.3` | [Browser](https://docs.errtap.com/platforms/browser) |
-| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM) | 0.5.3 | `npm install @errtap/node@0.5.3` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
-| [`@errtap/next`](./sdk-next) | Next.js 13+ | 0.7.1 | `npm install @errtap/next@0.7.1` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
-| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.3 | `npm install @errtap/nestjs@0.5.3` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
-| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+ / Expo | 0.5.5 | `npm install @errtap/react-native@0.5.5` | [React Native](https://docs.errtap.com/platforms/react-native) |
-| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.6.0 | `composer require errtap/laravel:0.6.0` | [Laravel](https://docs.errtap.com/platforms/laravel) |
-| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.2 | `dotnet add package ErrTap --version 0.3.2` | [.NET](https://docs.errtap.com/platforms/dotnet) |
-| [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.3.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.3.0` | [Go](https://docs.errtap.com/platforms/go) |
+| [`@errtap/browser`](./sdk-js-browser) | Browser JS | 0.6.4 | `npm install @errtap/browser@0.6.4` | [Browser](https://docs.errtap.com/platforms/browser) |
+| [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM) | 0.5.4 | `npm install @errtap/node@0.5.4` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
+| [`@errtap/next`](./sdk-next) | Next.js 13+ | 0.7.2 | `npm install @errtap/next@0.7.2` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
+| [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.4 | `npm install @errtap/nestjs@0.5.4` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
+| [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+ / Expo | 0.5.6 | `npm install @errtap/react-native@0.5.6` | [React Native](https://docs.errtap.com/platforms/react-native) |
+| [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.6.1 | `composer require errtap/laravel:0.6.1` | [Laravel](https://docs.errtap.com/platforms/laravel) |
+| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.3 | `dotnet add package ErrTap --version 0.3.3` | [.NET](https://docs.errtap.com/platforms/dotnet) |
+| [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.3.1 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1` | [Go](https://docs.errtap.com/platforms/go) |
 
 Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12+.
 
@@ -55,10 +55,10 @@ For Go, commit the resolved version in your app’s `go.mod` for reproducible bu
 Compare installed and published versions in **Project settings → SDK health**. The source here can include changes ahead of a release.
 
 ```sh
-npx @errtap/cli@0.3.1 upgrade --dry-run
+npx @errtap/cli@0.3.2 upgrade --dry-run
 ```
 
-For Next.js, run `npx @errtap/cli@0.3.1 upgrade --sourcemaps --dry-run`. Check which uploader your build runs. Use `@errtap/next@0.7.1` for `errtap-upload-sourcemaps` or `@errtap/cli@0.3.1` for `errtap sourcemaps upload .next`. Keep one upload step. Review the changes before removing `--dry-run`, then rebuild with a fresh release ID.
+For Next.js, run `npx @errtap/cli@0.3.2 upgrade --sourcemaps --dry-run`. Check which uploader your build runs. Use `@errtap/next@0.7.2` for `errtap-upload-sourcemaps` or `@errtap/cli@0.3.2` for `errtap sourcemaps upload .next`. Keep one upload step. Review the changes before removing `--dry-run`, then rebuild with a fresh release ID.
 
 The [React Native SDK](./sdk-react-native#set-up) accepts URL DSNs on runtimes before 0.80 and validates the destination host and port. Enable [Laravel scrubbing](./sdk-laravel-php#common-settings) to redact sensitive arrays and check the output of `beforeSend`.
 
@@ -127,12 +127,6 @@ Session and span reporting uses the log quota. Any language can send a cron hear
 - **Asynchronous ingest.** The API answers `202` once an event is queued; issues appear a moment later.
 
 </details>
-
-## Not released yet
-
-The JavaScript SDKs now wait for active sends during `flush()` and preserve shared objects in event metadata. Node, Next.js and NestJS leave process crash handling alone when reporting is disabled. Laravel bounds synchronous worker requests and query tracking. The .NET SDK preserves logs containing exceptions or non-finite numbers and distinguishes canceled requests from server errors.
-
-The install commands above use the published versions.
 
 ## Work on the SDKs
 

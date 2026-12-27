@@ -4,6 +4,15 @@
 
 | Package | Previous | Published | Changes |
 |---|---|---|---|
+| @errtap/browser | 0.6.3 | 0.6.4 | Wait for active sends during `flush()` and keep shared objects in metadata |
+| @errtap/node | 0.5.3 | 0.5.4 | The same delivery fixes, and leave crash handling to Node when reporting is disabled |
+| @errtap/nestjs | 0.5.3 | 0.5.4 | Report upstream 4xx errors that NestJS answers with 500 and require Node SDK ^0.5.4 |
+| @errtap/next | 0.7.1 | 0.7.2 | Require Browser ^0.6.4 and Node SDK ^0.5.4 |
+| @errtap/react-native | 0.5.5 | 0.5.6 | Wait for active sends during `flush()` and keep shared objects in metadata |
+| @errtap/cli | 0.3.1 | 0.3.2 | Shorter README. No change to the commands |
+| errtap/laravel | 0.6.0 | 0.6.1 | Bound synchronous worker requests and query tracking |
+| github.com/ErrTap/errtap-sdks/sdk-go | 0.3.0 | 0.3.1 | Shorter README. No change to the API |
+| ErrTap (.NET) | 0.3.2 | 0.3.3 | Keep logs with exceptions or non-finite numbers and separate canceled requests from server errors |
 | @errtap/next | 0.7.0 | 0.7.1 | Keep route paths for repeated browser chunk names, bound map upload memory and fail the build on incomplete uploads or cleanup errors |
 | @errtap/cli | 0.3.0 | 0.3.1 | Share Next.js map handling and detect the default Webpack compiler in Next.js 15 during setup |
 | errtap/laravel | 0.5.0 | 0.6.0 | Report recognized exception causes and omit original exception and queue failure text by default |
@@ -49,7 +58,7 @@ bash scripts/publish-sdk-patches.sh --publish
 bash scripts/publish-sdk-patches.sh --verify
 ```
 
-Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js and React Native in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.3.2` starts the NuGet workflow and the script waits for indexing.
+Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js and React Native in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.3.3` starts the NuGet workflow and the script waits for indexing.
 
 If approval, indexing or authentication interrupts the run, inspect the registry and GitHub Actions. Finish any requested npm approval. Rerun from the same checkout. Existing releases with matching contents are skipped. Never move a published tag. If the NuGet tag exists and the workflow failed, repair the failure and rerun the original workflow on the release tag. Inspect package contents on a mismatch and use a new reviewed version for corrections.
 
@@ -72,11 +81,13 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## Go module
 
-Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.3.0` on 27 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
+Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1` on 27 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
 
 After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
 
 ## CLI release
+
+Verified [`@errtap/cli@0.3.2`](https://www.npmjs.com/package/@errtap/cli/v/0.3.2) on 27 December 2026. The registry integrity matched the reviewed archive.
 
 Verified [`@errtap/cli@0.3.1`](https://www.npmjs.com/package/@errtap/cli/v/0.3.1) and [`@errtap/next@0.7.1`](https://www.npmjs.com/package/@errtap/next/v/0.7.1) on 27 December 2026. The public archives matched the tested packages byte for byte. A clean installation enabled Next.js 15 server maps and kept separate paths for repeated browser chunk names.
 

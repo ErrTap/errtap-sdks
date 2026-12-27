@@ -9,7 +9,7 @@
 
 Report every unhandled error from your NestJS app by importing one module. Your responses don't change.
 
-- Package: [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) (source v0.5.4)
+- Package: [`@errtap/nestjs` v0.5.4](https://www.npmjs.com/package/@errtap/nestjs/v/0.5.4)
 - Docs: [docs.errtap.com/platforms/nestjs](https://docs.errtap.com/platforms/nestjs)
 
 ## What it reports
@@ -30,7 +30,7 @@ Report every unhandled error from your NestJS app by importing one module. Your 
 ## Install
 
 ```bash
-npm install @errtap/nestjs
+npm install @errtap/nestjs@0.5.4
 ```
 
 npm installs `@errtap/node@^0.5.4` with this release.

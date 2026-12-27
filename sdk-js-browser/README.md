@@ -9,7 +9,7 @@
 
 Find out when your website breaks for real visitors, and why. `@errtap/browser` works with any site or single-page app and has no dependencies.
 
-- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source v0.6.4)
+- Package: [`@errtap/browser` v0.6.4](https://www.npmjs.com/package/@errtap/browser/v/0.6.4)
 - Docs: [docs.errtap.com/platforms/browser](https://docs.errtap.com/platforms/browser)
 
 Using Next.js? Install [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) instead. It includes this package.
@@ -28,7 +28,7 @@ A modern browser with `fetch`, and a bundler or a page that loads ES modules. Ty
 ## Install
 
 ```bash
-npm install @errtap/browser
+npm install @errtap/browser@0.6.4
 ```
 
 **Using Vite?** `npx @errtap/cli@latest init` installs the package, connects your project and can set up source maps.

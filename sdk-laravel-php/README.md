@@ -9,7 +9,7 @@
 
 Find out when your Laravel app fails, where it happened and why. The package covers requests, commands and queued jobs.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.6.1)
+- Package: [`errtap/laravel` v0.6.1](https://packagist.org/packages/errtap/laravel#v0.6.1)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## What it reports
@@ -26,7 +26,7 @@ PHP 8.1 or later with the `curl` and `mbstring` extensions.
 ## Install
 
 ```bash
-composer require errtap/laravel
+composer require errtap/laravel:0.6.1
 ```
 
 Laravel finds the package on its own.

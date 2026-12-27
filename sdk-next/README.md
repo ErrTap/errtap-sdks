@@ -9,7 +9,7 @@
 
 Find out when your Next.js app breaks, on the server or in the browser, and read your real code in the stack trace. One package covers both sides.
 
-- Package: [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) (source v0.7.2)
+- Package: [`@errtap/next` v0.7.2](https://www.npmjs.com/package/@errtap/next/v/0.7.2)
 - Docs: [docs.errtap.com/platforms/nextjs](https://docs.errtap.com/platforms/nextjs)
 
 ## What it reports
@@ -37,7 +37,7 @@ npx @errtap/cli@latest init
 ## Install
 
 ```bash
-npm install @errtap/next
+npm install @errtap/next@0.7.2
 ```
 
 npm installs `@errtap/browser@^0.6.4` and `@errtap/node@^0.5.4` with this release.

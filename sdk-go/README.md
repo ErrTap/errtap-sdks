@@ -9,7 +9,7 @@
 
 Find out when your Go service, worker or cron job fails, where it happened and why. Uses only the standard library.
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.3.1)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go` v0.3.1](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1)
 - Docs: [docs.errtap.com/platforms/go](https://docs.errtap.com/platforms/go)
 
 ## What it reports
@@ -26,7 +26,7 @@ Go 1.22 or later.
 ## Install
 
 ```bash
-go get github.com/ErrTap/errtap-sdks/sdk-go
+go get github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1
 ```
 
 The package is called `errtap`.
