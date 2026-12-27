@@ -45,20 +45,30 @@ export function linkMaps(chunks, maps, nextDir) {
   const linked = [];
   // A sibling without a map must not fall back to another route's map.
   const paths = new Map();
-  for (const { path } of chunks) indexUnique(paths, basename(path), path);
+  const chunkIds = new Map();
+  const directoryIds = new Map();
   function add(chunk, info) {
     const filename = basename(chunk);
     if (paths.get(filename) !== chunk) indexUnique(paths, filename, chunk);
     linked.push({ filename, chunk, ...info });
   }
-  for (const { path, text } of chunks) {
+  const hints = chunks.map(({ path, text }) => {
     const tail = text.slice(-2000);
     const last = (key) => [...tail.matchAll(new RegExp(`^//[#@] ${key}=(\\S+)`, 'gm'))].pop()?.[1];
-    const url = last('sourceMappingURL');
-    let map = url && byPath.get(join(dirname(path), decode(url.split(/[?#]/)[0])));
     const id = last('debugId');
-    map ||= byDebugId.get(id) || byPath.get(`${path}.map`);
-    if (!map && id) map = byDirectory.get(JSON.stringify([dirname(path), id]));
+    const localId = id && JSON.stringify([dirname(path), id]);
+    indexUnique(paths, basename(path), path);
+    if (id) {
+      indexUnique(chunkIds, id, path);
+      indexUnique(directoryIds, localId, path);
+    }
+    return { path, id, localId, url: last('sourceMappingURL') };
+  });
+  for (const { path, id, localId, url } of hints) {
+    let map = url && byPath.get(join(dirname(path), decode(url.split(/[?#]/)[0])));
+    if (!map && chunkIds.get(id) === path) map = byDebugId.get(id);
+    map ||= byPath.get(`${path}.map`);
+    if (!map && directoryIds.get(localId) === path) map = byDirectory.get(localId);
     if (!map) continue;
     used.add(map);
     add(path, map);

@@ -459,9 +459,9 @@ test("repeated Next debug IDs stay on their own route and unmapped siblings get 
     write(".next/static/" + route + "/page.js", "//# debugId=build-id");
     write(".next/static/" + route + (route === "a" ? "/page.js.map" : "/other.js.map"), map.replace("app.ts", route + ".ts"));
   }
-  write(".next/static/a/only.js", "code");
-  write(".next/static/a/only.js.map", map);
-  write(".next/static/b/only.js", "no map");
+  write(".next/static/a/only.js", "//# debugId=one");
+  write(".next/static/a/only.js.map", map.replace("build-id", "one"));
+  write(".next/static/b/only.js", "//# debugId=one");
   await run("sourcemaps upload .next", env);
   const files = calls[2].body.files;
   assert.equal(files.length, 3);
