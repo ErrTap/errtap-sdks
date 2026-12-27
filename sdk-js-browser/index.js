@@ -858,8 +858,8 @@ export function init(options, adapter, adapterVersion) {
     // ponytail: a fixed per-page cap and dedupe window; make them options if a customer needs to tune them
     { dedupeMs: 60_000, maxPerMinute: 60, keepaliveMaxBytes: 60 * 1024 },
     adapter === 'next'
-      ? { sdkName: '@errtap/next', sdkVersion: adapterVersion, transportName: '@errtap/browser', transportVersion: '0.6.3' }
-      : { sdkName: '@errtap/browser', sdkVersion: '0.6.3' },
+      ? { sdkName: '@errtap/next', sdkVersion: adapterVersion, transportName: '@errtap/browser', transportVersion: '0.6.4' }
+      : { sdkName: '@errtap/browser', sdkVersion: '0.6.4' },
   );
   if (typeof window === 'undefined') return;
   if (!vitalsInstalled && options?.vitals !== false && Math.random() < (options?.vitalsSampleRate ?? 1)) {

@@ -7,7 +7,7 @@
 
 Find out when your ASP.NET Core app, worker or console app fails, and why. The package needs nothing beyond ASP.NET Core.
 
-- Package: [`ErrTap` v0.3.2](https://www.nuget.org/packages/ErrTap/0.3.2)
+- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.3.3)
 - Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
 
 ## What it reports
@@ -24,7 +24,7 @@ Find out when your ASP.NET Core app, worker or console app fails, and why. The p
 ## Install
 
 ```bash
-dotnet add package ErrTap --version 0.3.2
+dotnet add package ErrTap
 ```
 
 ## Set up

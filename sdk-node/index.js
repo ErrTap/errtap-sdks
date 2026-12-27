@@ -859,8 +859,8 @@ async function reportFatal(report) {
 export function init(options = {}, adapter, adapterVersion) {
   const exitOnFatal = options.exitOnFatal !== false;
   const identity = adapter === 'next' || adapter === 'nestjs'
-    ? { sdkName: '@errtap/' + adapter, sdkVersion: adapterVersion, transportName: '@errtap/node', transportVersion: '0.5.3' }
-    : { sdkName: '@errtap/node', sdkVersion: '0.5.3' };
+    ? { sdkName: '@errtap/' + adapter, sdkVersion: adapterVersion, transportName: '@errtap/node', transportVersion: '0.5.4' }
+    : { sdkName: '@errtap/node', sdkVersion: '0.5.4' };
   configure(options, () => ({ context: { node: process.version, platform: process.platform } }), {}, {}, identity, requestScope);
 
   // Edge / workers expose a partial `process` without EventEmitter APIs.

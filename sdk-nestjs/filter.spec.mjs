@@ -40,8 +40,13 @@ test('preserves GraphQL errors and skips raw framework client errors', async () 
     const filter = new ErrTapExceptionFilter({ isHeadersSent: () => false, reply() {} });
     const failure = new Error('resolver');
     assert.throws(() => filter.catch(failure, { getType: () => 'graphql' }), err => err === failure);
-    filter.catch({ statusCode: 413, message: 'too large' }, { getArgByIndex: () => ({}) });
+    const host = { getArgByIndex: () => ({}) };
+    filter.catch({ expose: true, status: 413, statusCode: 413, message: 'too large' }, host);
     assert.deepEqual(sent.map(value => value.message), ['resolver']);
+    // Axios keeps the upstream status on the error. Nest still answers 500.
+    filter.catch(Object.assign(new Error('upstream'), { status: 404 }), host);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(sent.map(value => value.message), ['resolver', 'upstream']);
   } finally { globalThis.fetch = original; }
 });
 

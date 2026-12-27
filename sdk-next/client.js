@@ -1,7 +1,7 @@
 import { init as browserInit } from '@errtap/browser';
 
 export function init(options) {
-  return browserInit(options, 'next', '0.7.1');
+  return browserInit(options, 'next', '0.7.2');
 }
 
 export {

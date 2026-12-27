@@ -9,7 +9,7 @@
 
 Find out when your server, worker or script fails, and why. `@errtap/node` works with Express and any other Node.js process, and has no dependencies.
 
-- Package: [`@errtap/node` v0.5.3](https://www.npmjs.com/package/@errtap/node/v/0.5.3)
+- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source v0.5.4)
 - Docs: [docs.errtap.com/platforms/nodejs](https://docs.errtap.com/platforms/nodejs)
 
 Using a framework? [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) and [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) include this package.
@@ -28,7 +28,7 @@ Node.js 18 or later. The package is an ES module. To load it with `require()`, y
 ## Install
 
 ```bash
-npm install @errtap/node@0.5.3
+npm install @errtap/node
 ```
 
 Or run `npx @errtap/cli@latest init`, which installs the package and connects your project.

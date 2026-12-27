@@ -1,6 +1,6 @@
 {
   "name": "@errtap/next",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "ErrTap SDK for Next.js (App Router client + server)",
   "type": "module",
   "main": "client.js",
@@ -34,8 +34,8 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@errtap/browser": "^0.6.3",
-    "@errtap/node": "^0.5.3"
+    "@errtap/browser": "^0.6.4",
+    "@errtap/node": "^0.5.4"
   },
   "peerDependencies": {
     "next": ">=13.0.0"

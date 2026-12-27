@@ -17,7 +17,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.6.0';
+    public const VERSION = '0.6.1';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */

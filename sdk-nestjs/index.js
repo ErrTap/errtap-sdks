@@ -20,7 +20,7 @@ export class ErrTapExceptionFilter extends BaseExceptionFilter {
     const transport = host.getType?.() ?? 'http';
     try {
       const status = typeof exception?.getStatus === 'function'
-        ? exception.getStatus() : exception?.statusCode ?? exception?.status;
+        ? exception.getStatus() : this.isHttpError(exception) ? exception.statusCode : undefined; // the status Nest replies with, never an upstream one
       if (!Number.isInteger(status) || status < 400 || status >= 500) {
         const request = transport === 'http' ? host.switchToHttp?.().getRequest() : null;
         const context = getTraceContext(request?.headers);
@@ -55,7 +55,7 @@ export class ErrTapModule {
 export { init, captureException, captureMessage, captureFeedback, lastEventId, logger, resolveDsn };
 
 function init(options) {
-  return nodeInit(options, 'nestjs', '0.5.3');
+  return nodeInit(options, 'nestjs', '0.5.4');
 }
 export { checkIn, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';
 export { addBreadcrumb, requestContext, requestMiddleware, withRequest } from '@errtap/node/request.js';

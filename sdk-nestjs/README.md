@@ -9,7 +9,7 @@
 
 Report every unhandled error from your NestJS app by importing one module. Your responses don't change.
 
-- Package: [`@errtap/nestjs` v0.5.3](https://www.npmjs.com/package/@errtap/nestjs/v/0.5.3)
+- Package: [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) (source v0.5.4)
 - Docs: [docs.errtap.com/platforms/nestjs](https://docs.errtap.com/platforms/nestjs)
 
 ## What it reports
@@ -19,6 +19,7 @@ Report every unhandled error from your NestJS app by importing one module. Your 
 | Any thrown error that isn't an `HttpException` | Yes |
 | `HttpException` with status 500 or above | Yes |
 | `HttpException` below 500, such as `NotFoundException` or a validation error | No. These are normal responses |
+| A request the framework rejects, such as a body that is too large | No |
 | Crashes and unhandled rejections outside a request | Yes, then the process exits so it can restart |
 
 ## Requirements
@@ -29,10 +30,10 @@ Report every unhandled error from your NestJS app by importing one module. Your 
 ## Install
 
 ```bash
-npm install @errtap/nestjs@0.5.3
+npm install @errtap/nestjs
 ```
 
-npm installs `@errtap/node@^0.5.3` with this release.
+npm installs `@errtap/node@^0.5.4` with this release.
 
 ## Set up
 

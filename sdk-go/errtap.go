@@ -14,7 +14,7 @@ import (
 )
 
 // Version is the SDK version included in each event.
-const Version = "0.3.0"
+const Version = "0.3.1"
 const sdkName = "github.com/ErrTap/errtap-sdks/sdk-go"
 
 // Fields is a set of JSON-compatible values.
