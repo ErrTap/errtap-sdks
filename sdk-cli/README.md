@@ -2,7 +2,7 @@
 
 Connect an existing ErrTap project to an app, check its credentials, upload JavaScript source maps and record deployments. The CLI runs on Node.js 22.12+ and uses Commander.js for commands and help. Apps still use their normal runtime SDK.
 
-- Package: [`@errtap/cli` v0.3.0](https://www.npmjs.com/package/@errtap/cli/v/0.3.0)
+- Package: [`@errtap/cli`](https://www.npmjs.com/package/@errtap/cli) (source v0.3.1)
 - Docs: [docs.errtap.com/cli](https://docs.errtap.com/cli)
 
 ## Run from the app directory
@@ -11,11 +11,11 @@ Choose the command for your package manager. Each example pins the CLI version s
 
 | Package manager | Start setup |
 | --- | --- |
-| npm | `npx @errtap/cli@0.3.0 init` |
-| pnpm | `pnpm --package=@errtap/cli@0.3.0 dlx errtap init` |
-| Yarn 2+ | `yarn dlx -p @errtap/cli@0.3.0 errtap init` |
-| Yarn Classic | `npx @errtap/cli@0.3.0 init --package-manager yarn` |
-| Bun | `bunx --package @errtap/cli@0.3.0 errtap init` |
+| npm | `npx @errtap/cli@latest init` |
+| pnpm | `pnpm --package=@errtap/cli@latest dlx errtap init` |
+| Yarn 2+ | `yarn dlx -p @errtap/cli@latest errtap init` |
+| Yarn Classic | `npx @errtap/cli@latest init --package-manager yarn` |
+| Bun | `bunx --package @errtap/cli@latest errtap init` |
 
 Setup checks the nearest `packageManager` field or lockfile, including workspace roots. Use `--package-manager npm|pnpm|yarn|bun` to override detection. If your registry enforces a minimum release age, wait for new packages to become available. After installing the CLI as a development dependency, run `npm exec -- errtap`, `pnpm exec errtap`, `yarn errtap` or `bun run errtap` with the same arguments.
 
@@ -44,7 +44,7 @@ Run `errtap` on its own in a terminal for a menu that shows how the app is set u
 3. Use your existing DSN, paste one from **Project settings → Client keys**, or sign in through the browser. Review the file list, choose **View diff** to see every edited line, then apply or cancel.
 4. For browser sign-in, enter the eight-character code from your own terminal, select a project and approve the connection. The CLI writes the public DSN to the framework variable in `.env.local`. Set that variable on the deployment host separately.
 
-To pair an already instrumented app, run `npx @errtap/cli@0.3.0 login`. Add `--sourcemaps` for local map access. The browser uses your normal dashboard session. It requires owner, admin or developer access and an active client key. The terminal receives no dashboard cookie or account token. Codes expire after ten minutes and can be redeemed once. Declining the request leaves the app unchanged.
+To pair an already instrumented app, run `npx @errtap/cli@latest login`. Add `--sourcemaps` for local map access. The browser uses your normal dashboard session. It requires owner, admin or developer access and an active client key. The terminal receives no dashboard cookie or account token. Codes expire after ten minutes and can be redeemed once. Declining the request leaves the app unchanged.
 
 When you approve source maps, the CLI saves a map-only credential under `~/.errtap` with mode `0600`, keyed by app directory and DSN. It can upload and count maps for this project. Revoke it in **Project settings → Upload tokens** when you no longer need it. Each new approval with map access creates a separate token. Moving the app or changing its DSN requires a new pairing. Keep `.env.local` out of Git.
 
@@ -55,11 +55,11 @@ For self-hosted pairing, export `ERRTAP_APP_URL` for the dashboard and `ERRTAP_E
 Run `init` in an existing app and the wizard offers to upgrade the SDKs it finds. To review an upgrade directly, run the first command below. Remove `--dry-run` to apply the changes.
 
 ```bash
-npx @errtap/cli@0.3.0 upgrade --sourcemaps --dry-run
-npx @errtap/cli@0.3.0 upgrade --sourcemaps
+npx @errtap/cli@latest upgrade --sourcemaps --dry-run
+npx @errtap/cli@latest upgrade --sourcemaps
 ```
 
-Use `--sourcemaps` for Next.js. For other SDKs, run `npx @errtap/cli@0.3.0 upgrade`. The CLI checks npm’s latest stable releases for direct ErrTap dependencies in the current app. It preserves exact pins, caret or tilde prefixes and dependency sections. It leaves your instrumentation, entry points, DSN and environment files alone. No sign-in is required.
+Use `--sourcemaps` for Next.js. For other SDKs, run `npx @errtap/cli@latest upgrade`. The CLI checks npm’s latest stable releases for direct ErrTap dependencies in the current app. It preserves exact pins, caret or tilde prefixes and dependency sections. It leaves your instrumentation, entry points, DSN and environment files alone. No sign-in is required.
 
 For example, an app on `@errtap/next@^0.6.4` can move to `^0.7.0` while keeping its existing uploader. Turbopack generates server maps by default. For Webpack the CLI adds `experimental.serverSourceMaps: true` to a static Next.js config without replacing other settings. If there is no upload hook, the CLI can add the SDK uploader to a standard Next.js build. The CLI also recognizes a build script that runs your own uploader file, such as `node scripts/upload-maps.mjs`, and keeps it. If the wizard cannot update your build settings safely, it explains why and continues with the SDK upgrade. Check for separate CI upload steps before accepting a new hook.
 
@@ -74,17 +74,17 @@ Server maps can include original server code. Keep secrets in environment variab
 
 ```sh
 # Preview with no browser, network requests or file changes
-npx @errtap/cli@0.3.0 init --no-wizard --platform vite --sourcemaps --dry-run
+npx @errtap/cli@latest init --no-wizard --platform vite --sourcemaps --dry-run
 
 # Unattended setup using an existing public DSN
-npx @errtap/cli@0.3.0 init --no-wizard --dsn "$ERRTAP_DSN" --no-sourcemaps --install
+npx @errtap/cli@latest init --no-wizard --dsn "$ERRTAP_DSN" --no-sourcemaps --install
 
 # Skip the terminal questions while keeping browser approval
-npx @errtap/cli@0.3.0 init --no-wizard --browser --platform next --sourcemaps --install
+npx @errtap/cli@latest init --no-wizard --browser --platform next --sourcemaps --install
 
 # Update credentials without editing application code
-npx @errtap/cli@0.3.0 login --no-wizard --replace --sourcemaps
-npx @errtap/cli@0.3.0 doctor
+npx @errtap/cli@latest login --no-wizard --replace --sourcemaps
+npx @errtap/cli@latest doctor
 ```
 
 Non-interactive shells and CI skip the wizard automatically. Replacing an existing DSN requires confirmation or `--replace`. Use `--no-install` to manage dependencies yourself. Set `NO_COLOR=1` for plain output. Run `errtap init --help` for all setup options.
@@ -104,6 +104,8 @@ Use `--entry path` for a custom JS or TS entry outside Next.js. Review the chang
 
 ## Build and upload
 
+Setup enables server maps for Next.js 15 builds using the default Webpack compiler. Explicit `--webpack`, `--turbo` and `--turbopack` flags take precedence. Browser chunk names must be unique across directories.
+
 For Next.js and Vite, `--sourcemaps` enables map output in a new or simple config and adds an npm postbuild command or chains the uploader to the build script for pnpm, Yarn and Bun. Check existing configs when prompted. Next.js needs `productionBrowserSourceMaps: true` and Webpack needs `experimental.serverSourceMaps: true` for server maps. Vite needs `build.sourcemap: 'hidden'`. The generated hooks expect the default output paths. If the build runs directly, run the upload explicitly afterwards.
 
 In CI, store a project upload token from **Project settings → Upload tokens** as the secret `ERRTAP_AUTH_TOKEN`. Never prefix it with `NEXT_PUBLIC_`, `VITE_` or `EXPO_PUBLIC_`. For self-hosting, export `ERRTAP_ENDPOINT` with the trusted origin matching your DSN. Use HTTPS except on loopback. Only the process environment can supply these two values. Bare ingest keys require an endpoint and work outside `init`. Local map checks and uploads use the paired credential when no CI token is set. Deployment markers always need an explicit CI token.
@@ -113,16 +115,16 @@ For a Next.js app with the generated hook, export the public DSN and use a uniqu
 ```sh
 export NEXT_PUBLIC_ERRTAP_RELEASE="$(git rev-parse HEAD)"
 npm run build
-npx @errtap/cli@0.3.0 doctor --release "$NEXT_PUBLIC_ERRTAP_RELEASE"
+npx @errtap/cli@latest doctor --release "$NEXT_PUBLIC_ERRTAP_RELEASE"
 ```
 
 For a custom pipeline, pick the command that matches your build. Use the same release value you pass to the runtime SDK.
 
 ```sh
-npx @errtap/cli@0.3.0 sourcemaps upload dist --release "$ERRTAP_RELEASE" --dry-run
-npx @errtap/cli@0.3.0 sourcemaps upload dist --release "$ERRTAP_RELEASE" --delete
-npx @errtap/cli@0.3.0 sourcemaps upload .next --platform next --delete
-npx @errtap/cli@0.3.0 sourcemaps upload build/index.map --bundle index.android.bundle --release "$ERRTAP_RELEASE"
+npx @errtap/cli@latest sourcemaps upload dist --release "$ERRTAP_RELEASE" --dry-run
+npx @errtap/cli@latest sourcemaps upload dist --release "$ERRTAP_RELEASE" --delete
+npx @errtap/cli@latest sourcemaps upload .next --platform next --delete
+npx @errtap/cli@latest sourcemaps upload build/index.map --bundle index.android.bundle --release "$ERRTAP_RELEASE"
 ```
 
 - Dry runs list the runtime filenames, validate map structure and check batch sizes without network requests or deletion. The API performs the final map parsing.
@@ -136,7 +138,7 @@ npx @errtap/cli@0.3.0 sourcemaps upload build/index.map --bundle index.android.b
 After a successful deployment, projects with release health can record it separately. Map uploads work on every plan. Recording a deployment is optional.
 
 ```sh
-npx @errtap/cli@0.3.0 releases deploy --environment staging --release "$ERRTAP_RELEASE"
+npx @errtap/cli@latest releases deploy --environment staging --release "$ERRTAP_RELEASE"
 ```
 
 Pass `--deployment-id` or set `DEPLOYMENT_ID` on servers supporting deployment receipts. Reuse that ID only for retries of the same deployment.

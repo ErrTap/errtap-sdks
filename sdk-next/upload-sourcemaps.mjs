@@ -14,43 +14,18 @@
 // The release MUST match what the client and server SDKs send, or
 // events tagged with a different release won't find these maps and stay minified.
 
-import { readdir, readFile, unlink } from 'node:fs/promises';
+import { open, readdir, readFile, unlink } from 'node:fs/promises';
 import { join, basename, dirname, relative, sep } from 'node:path';
 import { resolveDsn } from '@errtap/node';
 
-const MAX_FILES = 50; // backend caps a batch at 50 files / 10MB body
-const MAX_BYTES = 8 * 1024 * 1024; // headroom under the 10MB limit
-const MAX_SERVER_BYTES = 9.5 * 1024 * 1024; // one server map: the backend rejects a 10MB body
-const MAX_NAME = 300; // backend filename limit
-
-// Size in the request body, where the map is a JSON string and every quote is escaped.
-const bodySize = (map) => Buffer.byteLength(JSON.stringify(map));
-
-// Split files into batches that fit the backend's 50-file / ~8MB limits.
-// A single file larger than maxBytes still ships alone (the backend takes it up to 10MB).
-export function planBatches(files, maxFiles = MAX_FILES, maxBytes = MAX_BYTES) {
-  const batches = [];
-  let cur = [];
-  let bytes = 0;
-  for (const f of files) {
-    const size = bodySize(f.map);
-    if (cur.length && (cur.length >= maxFiles || bytes + size > maxBytes)) {
-      batches.push(cur);
-      cur = [];
-      bytes = 0;
-    }
-    cur.push(f);
-    bytes += size;
-  }
-  if (cur.length) batches.push(cur);
-  return batches;
-}
+const MAX_SERVER_BYTES = 9.5 * 1024 * 1024;
+const MAX_NAME = 300;
 
 /**
  * Pair every map with the chunk that uses it. Turbopack names a chunk and its map
  * differently ("08p_.js" → "3pba.js.map"), and other build plugins can remove the
  * sourceMappingURL, so fall back to the debug ID and then to a shared name.
- * Files are { path, text }; returns { filename, map } keyed by the chunk's basename.
+ * Keep paths and sizes only until each batch is ready to send.
  */
 export function linkMaps(chunks, maps) {
   const byPath = new Map(maps.map((m) => [m.path, m]));
@@ -63,16 +38,16 @@ export function linkMaps(chunks, maps) {
     const url = last('sourceMappingURL');
     let map = url && byPath.get(join(dirname(path), decode(url.split(/[?#]/)[0])));
     if (!map && last('debugId')) {
-      byDebugId ??= new Map(maps.map((m) => [debugIdOf(m.text), m]));
+      byDebugId ??= new Map(maps.map((m) => [m.debugId, m]));
       map = byDebugId.get(last('debugId'));
     }
     map ||= byPath.get(`${path}.map`);
     if (!map) continue;
     used.add(map);
-    linked.push({ filename: basename(path), map: map.text });
+    linked.push({ filename: basename(path), ...map });
   }
   // A map no chunk claims keeps its own name, as before.
-  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), map: m.text });
+  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), ...m });
   return linked;
 }
 
@@ -102,21 +77,69 @@ function decode(url) {
   }
 }
 
-function debugIdOf(text) {
+export function mapInfo(path, text, parsed) {
+  return { path, debugId: parsed.debugId || parsed.debug_id,
+    bytes: Buffer.byteLength(text), escapedBytes: Buffer.byteLength(JSON.stringify(text)) };
+}
+
+export async function loadBatch(batch) {
+  const files = [];
+  for (const { filename, path } of batch) files.push({ filename, map: await readFile(path, 'utf8') });
+  return files;
+}
+
+// Only the footer can contain the chunk-to-map hints we inspect. Avoid
+// decoding the full minified application and keep concurrent reads bounded.
+export async function footer(path) {
+  const handle = await open(path, 'r');
   try {
-    const map = JSON.parse(text);
-    return map.debugId || map.debug_id;
-  } catch {
-    return undefined; // the server reports an invalid map
+    const { size } = await handle.stat();
+    const length = Math.min(size, 8000);
+    const { buffer, bytesRead } = await handle.read(Buffer.allocUnsafe(length), 0, length, size - length);
+    return buffer.toString('utf8', 0, bytesRead).slice(-2000);
+  } finally {
+    await handle.close();
   }
 }
 
-async function walk(dir, ext) {
+// Count the full JSON envelope and escaped map data before any writes.
+export function batches(files, release, limit = 10 * 1024 * 1024) {
+  const result = [], names = new Set();
+  const overhead = Buffer.byteLength(JSON.stringify({ release, files: [] }));
+  let batch = [], bytes = overhead;
+  for (const file of files) {
+    if (!file.filename || file.filename.length > 300) throw new Error('Invalid map filename length.');
+    if (names.has(file.filename)) throw new Error('Multiple maps target ' + file.filename + '. Give the chunks unique names.');
+    names.add(file.filename);
+    const size = file.escapedBytes == null ? Buffer.byteLength(JSON.stringify(file))
+      : Buffer.byteLength(JSON.stringify({ filename: file.filename, map: '' })) - 2 + file.escapedBytes;
+    if (size + overhead > limit) throw new Error(file.filename + ' exceeds the request size limit. Split the bundle.');
+    if (batch.length === 50 || bytes + size + 1 > limit) {
+      if (batch.length) result.push(batch);
+      batch = [];
+      bytes = overhead;
+    }
+    bytes += size + (batch.length ? 1 : 0);
+    batch.push(file);
+  }
+  if (batch.length) result.push(batch);
+  return result;
+}
+
+async function walk(dir, optional = true) {
   const found = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if (optional && error.code === 'ENOENT') return [];
+    throw error;
+  }
+  for (const entry of entries) {
     const p = join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...(await walk(p, ext)));
-    else if (entry.name.endsWith(ext)) found.push(p);
+    if (entry.isSymbolicLink()) throw new Error('Unexpected symlink in build: ' + p);
+    if (entry.isDirectory()) found.push(...(await walk(p, false)));
+    else if (/\.js(?:\.map)?$/.test(entry.name)) found.push(p);
   }
   return found;
 }
@@ -134,8 +157,9 @@ async function main() {
   const nextDir = arg && !arg.startsWith('-') ? arg : '.next';
 
   const staticDir = join(nextDir, 'static');
-  const mapPaths = await walk(staticDir, '.js.map').catch(() => []);
-  const serverPaths = await walk(join(nextDir, 'server'), '.js.map').catch(() => []);
+  const paths = await walk(staticDir);
+  const mapPaths = paths.filter(p => p.endsWith('.map'));
+  const serverPaths = (await walk(join(nextDir, 'server'))).filter(p => p.endsWith('.map'));
   if (!mapPaths.length) {
     console.warn(`[errtap] no .js.map files under ${staticDir} — is productionBrowserSourceMaps enabled?`);
     if (!serverPaths.length) return;
@@ -143,7 +167,7 @@ async function main() {
 
   const missing = [!token && 'ERRTAP_AUTH_TOKEN', !dsn && 'ERRTAP_DSN', !release && 'ERRTAP_RELEASE'].filter(Boolean);
   if (missing.length) {
-    await Promise.all(mapPaths.map((p) => unlink(p).catch(() => {})));
+    for (const path of mapPaths) await unlink(path);
     const message = `[errtap] ${missing.join(', ')} not set — removed ${mapPaths.length} sourcemaps without uploading so source is not published.`;
     if (dsn && release && !token) {
       // Upload was configured, so this is an upgrade from DSN-authenticated uploads:
@@ -163,34 +187,45 @@ async function main() {
   }
   const uploadUrl = new URL('/ingest/sourcemaps', resolved.endpoint).toString();
 
-  const read = (paths) => Promise.all(paths.map(async (path) => ({ path, text: await readFile(path, 'utf8') })));
-  // Stored under the chunk's basename: that is the name a stack frame reports.
-  const files = linkMaps(await read(await walk(staticDir, '.js')), await read(mapPaths));
+  const chunks = [], maps = [];
+  for (const path of paths) {
+    if (path.endsWith('.js')) chunks.push({ path, text: await footer(path) });
+    else {
+      const text = await readFile(path, 'utf8');
+      let parsed;
+      try { parsed = JSON.parse(text); } catch { /* report only the path */ }
+      if (!parsed) throw new Error('Invalid browser source map: ' + path);
+      maps.push(mapInfo(path, text, parsed));
+    }
+  }
+  const files = linkMaps(chunks, maps);
   const browserCount = files.length;
   // One at a time: a large app has thousands of server maps, and most are skipped.
   for (const path of serverPaths) {
     const file = serverFile(relative(nextDir, path), await readFile(path, 'utf8'));
     if (!file) continue;
-    if (file.filename.length > MAX_NAME || bodySize(file.map) > MAX_SERVER_BYTES) {
+    const info = mapInfo(path, file.map, {});
+    if (file.filename.length > MAX_NAME || info.escapedBytes > MAX_SERVER_BYTES) {
       console.warn(`[errtap] skipped ${file.filename}: its server sourcemap is over the upload limit.`);
       continue;
     }
-    files.push(file);
+    files.push({ filename: file.filename, ...info });
   }
 
   let uploaded = 0;
-  for (const batch of planBatches(files)) {
+  for (const batch of batches(files, release)) {
     const res = await fetch(uploadUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ release, files: batch.map(({ filename, map }) => ({ filename, map })) }),
+      body: JSON.stringify({ release, files: await loadBatch(batch) }),
     });
     if (!res.ok) throw new Error(`[errtap] upload failed ${res.status}: ${await res.text()}`);
+    if ((await res.json())?.uploaded !== batch.length) throw new Error('Incomplete upload receipt. Local maps retained.');
     uploaded += batch.length;
   }
 
   // Remove the maps from the build output so source isn't publicly served.
-  await Promise.all(mapPaths.map((p) => unlink(p).catch(() => {})));
+  for (const path of mapPaths) await unlink(path);
   console.log(
     `[errtap] uploaded ${uploaded} sourcemaps for release "${release}" (${browserCount} browser, ${files.length - browserCount} server) and removed the browser maps from the build.`,
   );
@@ -203,15 +238,15 @@ function selftest() {
   const mk = (name, kb) => ({ filename: name, map: 'x'.repeat(kb * 1024) });
 
   // count cap: 120 tiny files -> 50 + 50 + 20
-  const byCount = planBatches(Array.from({ length: 120 }, (_, i) => mk(`${i}.js`, 1)), 50, MAX_BYTES);
+  const byCount = batches(Array.from({ length: 120 }, (_, i) => mk(`${i}.js`, 1)), 'test');
   assert(byCount.length === 3 && byCount[0].length === 50 && byCount[2].length === 20, 'count batching');
 
-  // byte cap: two ~4.9MB files can't share an 8MB batch
-  const byBytes = planBatches([mk('a.js', 5000), mk('b.js', 5000), mk('c.js', 100)], 50, MAX_BYTES);
+  // byte cap: two ~5.2MB files cannot share a 10MB batch
+  const byBytes = batches([mk('a.js', 5300), mk('b.js', 5300), mk('c.js', 100)], 'test');
   assert(byBytes.length === 2 && byBytes[0].length === 1 && byBytes[1].length === 2, 'byte batching');
 
   // an oversize single file still ships in its own batch
-  const solo = planBatches([mk('big.js', 9000)], 50, MAX_BYTES);
+  const solo = batches([mk('big.js', 9000)], 'test');
   assert(solo.length === 1 && solo[0].length === 1, 'oversize solo');
 
   // the stored name is the chunk's, however the build links it to its map
@@ -227,15 +262,15 @@ function selftest() {
       { path: 's/m2.js.map', text: '{"debugId":"d-2"}' },
       { path: 's/same.js.map', text: '{"n":3}' },
       { path: 's/alone.js.map', text: '{"n":4}' },
-    ],
-  ).map((f) => `${f.filename} ${f.map}`);
+    ].map(m => ({ ...m, ...mapInfo(m.path, m.text, JSON.parse(m.text)) })),
+  ).map((f) => `${f.filename} ${f.text}`);
   assert(
     names.join('|') === 'url.js {"n":1}|debug.js {"debugId":"d-2"}|same.js {"n":3}|alone.js {"n":4}',
     `chunk to map links: ${names.join('|')}`,
   );
 
   // escaping counts towards the body: 5MB of quotes is 10MB on the wire
-  assert(planBatches([{ map: '"'.repeat(5e6) }, mk('a.js', 1)]).length === 2, 'escaped size');
+  assert(batches([{ filename: 'quotes.js', map: '"'.repeat(5e6) }, mk('a.js', 600)]).length === 2, 'escaped size');
 
   // server maps keep their path; ones without application code are skipped
   const server = (sources, extra) => serverFile(join('server', 'app', 'page.js.map'), JSON.stringify({ sources, ...extra }));

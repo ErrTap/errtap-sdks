@@ -1,11 +1,12 @@
 // GENERATED from sdk-next/upload-sourcemaps.mjs by sdk/sync.mjs
+import { open, readFile } from 'node:fs/promises';
 import { basename, dirname, join, sep } from 'node:path';
 
 /**
  * Pair every map with the chunk that uses it. Turbopack names a chunk and its map
  * differently ("08p_.js" → "3pba.js.map"), and other build plugins can remove the
  * sourceMappingURL, so fall back to the debug ID and then to a shared name.
- * Files are { path, text }; returns { filename, map } keyed by the chunk's basename.
+ * Keep paths and sizes only until each batch is ready to send.
  */
 export function linkMaps(chunks, maps) {
   const byPath = new Map(maps.map((m) => [m.path, m]));
@@ -18,16 +19,16 @@ export function linkMaps(chunks, maps) {
     const url = last('sourceMappingURL');
     let map = url && byPath.get(join(dirname(path), decode(url.split(/[?#]/)[0])));
     if (!map && last('debugId')) {
-      byDebugId ??= new Map(maps.map((m) => [debugIdOf(m.text), m]));
+      byDebugId ??= new Map(maps.map((m) => [m.debugId, m]));
       map = byDebugId.get(last('debugId'));
     }
     map ||= byPath.get(`${path}.map`);
     if (!map) continue;
     used.add(map);
-    linked.push({ filename: basename(path), map: map.text });
+    linked.push({ filename: basename(path), ...map });
   }
   // A map no chunk claims keeps its own name, as before.
-  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), map: m.text });
+  for (const m of maps) if (!used.has(m)) linked.push({ filename: basename(m.path).replace(/\.map$/, ''), ...m });
   return linked;
 }
 
@@ -57,11 +58,51 @@ function decode(url) {
   }
 }
 
-function debugIdOf(text) {
+export function mapInfo(path, text, parsed) {
+  return { path, debugId: parsed.debugId || parsed.debug_id,
+    bytes: Buffer.byteLength(text), escapedBytes: Buffer.byteLength(JSON.stringify(text)) };
+}
+
+export async function loadBatch(batch) {
+  const files = [];
+  for (const { filename, path } of batch) files.push({ filename, map: await readFile(path, 'utf8') });
+  return files;
+}
+
+// Only the footer can contain the chunk-to-map hints we inspect. Avoid
+// decoding the full minified application and keep concurrent reads bounded.
+export async function footer(path) {
+  const handle = await open(path, 'r');
   try {
-    const map = JSON.parse(text);
-    return map.debugId || map.debug_id;
-  } catch {
-    return undefined; // the server reports an invalid map
+    const { size } = await handle.stat();
+    const length = Math.min(size, 8000);
+    const { buffer, bytesRead } = await handle.read(Buffer.allocUnsafe(length), 0, length, size - length);
+    return buffer.toString('utf8', 0, bytesRead).slice(-2000);
+  } finally {
+    await handle.close();
   }
+}
+
+// Count the full JSON envelope and escaped map data before any writes.
+export function batches(files, release, limit = 10 * 1024 * 1024) {
+  const result = [], names = new Set();
+  const overhead = Buffer.byteLength(JSON.stringify({ release, files: [] }));
+  let batch = [], bytes = overhead;
+  for (const file of files) {
+    if (!file.filename || file.filename.length > 300) throw new Error('Invalid map filename length.');
+    if (names.has(file.filename)) throw new Error('Multiple maps target ' + file.filename + '. Give the chunks unique names.');
+    names.add(file.filename);
+    const size = file.escapedBytes == null ? Buffer.byteLength(JSON.stringify(file))
+      : Buffer.byteLength(JSON.stringify({ filename: file.filename, map: '' })) - 2 + file.escapedBytes;
+    if (size + overhead > limit) throw new Error(file.filename + ' exceeds the request size limit. Split the bundle.');
+    if (batch.length === 50 || bytes + size + 1 > limit) {
+      if (batch.length) result.push(batch);
+      batch = [];
+      bytes = overhead;
+    }
+    bytes += size + (batch.length ? 1 : 0);
+    batch.push(file);
+  }
+  if (batch.length) result.push(batch);
+  return result;
 }

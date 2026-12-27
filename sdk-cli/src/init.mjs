@@ -7,6 +7,8 @@ import { detectPlatform, labels, runtimeSDKs } from './project.mjs';
 import { bold, interactive, intro, item, outro, problem, step, ui as terminal, uninterrupted } from './terminal.mjs';
 import { confirmPlan, wizard } from './wizard.mjs';
 
+import { usesWebpack } from './next-upgrade.mjs';
+
 const targets = {
   next: ['@errtap/next', '^0.7.0', 'NEXT_PUBLIC_'],
   vite: ['@errtap/browser', '^0.6.3', 'VITE_'],
@@ -220,8 +222,10 @@ function planApp({ pkg, manifest, before, deps, sdk, version, platform, prefix, 
       }
     }
     if (!deps['@errtap/cli']) (pkg.devDependencies ??= {})['@errtap/cli'] = '^' + cli.version;
+    const webpack = next && usesWebpack(deps.next, scripts.build);
+    if (webpack == null) notes.push('Unknown Next.js compiler. For Webpack, enable experimental.serverSourceMaps.');
     const setting = next
-      ? 'productionBrowserSourceMaps: true' + (pkg.scripts.build.includes('--webpack') ? ', experimental: { serverSourceMaps: true }' : '')
+      ? 'productionBrowserSourceMaps: true' + (webpack ? ', experimental: { serverSourceMaps: true }' : '')
       : "build: { sourcemap: 'hidden' }";
     const existing = ['ts', 'js', 'mjs', 'cjs', 'mts', 'cts'].find(ext => existsSync(platform + '.config.' + ext));
     if (existing) {

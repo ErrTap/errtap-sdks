@@ -71,11 +71,8 @@ export function planServerMaps(pkg, manager, snapshot, changes) {
     manual('Preserving custom build scripts. Check for an existing CI uploader.');
   }
 
-  let major;
-  try { major = deps.next && minVersion(deps.next)?.major; }
-  catch { /* Workspace aliases do not reliably identify the compiler. */ }
-  if (!major && !/--(?:webpack|turbo(?:pack)?)\b/.test(build)) manual('Cannot determine the Next.js compiler.');
-  const webpack = build.includes('--webpack') || (!/--turbo(?:pack)?\b/.test(build) && !(major >= 16));
+  const webpack = usesWebpack(deps.next, build);
+  if (webpack == null) manual('Cannot determine the Next.js compiler.');
   const configs = ['js', 'mjs', 'ts', 'cjs', 'mts', 'cts'].map(ext => 'next.config.' + ext).filter(existsSync);
   if (configs.length > 1) manual('Multiple Next.js configs found.');
   const path = configs[0] || 'next.config.mjs';
@@ -111,4 +108,13 @@ export function planServerMaps(pkg, manager, snapshot, changes) {
   notes.push(['info', webpack ? 'Webpack needs experimental.serverSourceMaps: true.' : 'Turbopack generates server maps by default.']);
   if (!hook) notes.push(['info', 'Keep ERRTAP_AUTH_TOKEN in CI, and use one release for server, browser and upload.']);
   return notes;
+}
+
+export function usesWebpack(version, build) {
+  if (/--webpack\b/.test(build)) return true;
+  if (/--turbo(?:pack)?\b/.test(build)) return false;
+  try {
+    const major = version && minVersion(version)?.major;
+    if (major) return major < 16;
+  } catch { /* Workspace aliases may not identify the compiler. */ }
 }

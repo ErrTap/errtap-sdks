@@ -2,13 +2,13 @@
 
 Next.js SDK for [ErrTap](https://www.errtap.com). Reports errors from both sides of an App Router app: the browser (through [`@errtap/browser`](../sdk-js-browser)) and the Node.js server (through [`@errtap/node`](../sdk-node)). Includes a request-error hook, Core Web Vitals, and a source-map uploader.
 
-- Package: [`@errtap/next` v0.7.0](https://www.npmjs.com/package/@errtap/next/v/0.7.0)
+- Package: [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) (source v0.7.1)
 - Docs: [docs.errtap.com/platforms/nextjs](https://docs.errtap.com/platforms/nextjs)
 
 ## Install
 
 ```bash
-npm install @errtap/next@0.7.0
+npm install @errtap/next
 ```
 
 npm installs `@errtap/browser@^0.6.3` and `@errtap/node@^0.5.3` with this release.
@@ -174,6 +174,8 @@ Starting with v0.7.0, the uploader includes application source from server maps 
 3. **Events and maps share a release.** The uploader reads the release from `ERRTAP_RELEASE`, then `NEXT_PUBLIC_ERRTAP_RELEASE`, then `VERCEL_GIT_COMMIT_SHA`. Give both the client and server `init` the same value.
 
 The uploader also reads `ERRTAP_DSN` or `NEXT_PUBLIC_ERRTAP_DSN` (to find the host), `ERRTAP_AUTH_TOKEN` (the upload token) and, for a bare-key DSN only, `ERRTAP_ENDPOINT`. If the token, DSN or release is missing, it removes the browser maps, keeps the server maps and logs that the upload was skipped.
+
+The uploader checks final filenames before uploading and reads map contents in batches. Browser maps use chunk names such as `foo.js`. Server maps keep their paths such as `server/app/foo.js`. Give browser chunks unique names across directories. An incomplete upload receipt or a failed cleanup stops the build.
 
 Create the upload token under **Project settings → Upload tokens**. All plans support source map uploads. Marking a deployment requires release health.
 

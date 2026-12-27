@@ -30,6 +30,8 @@ The wizard detects your framework, connects your project and installs the SDK. R
 
 ## Choose your SDK
 
+Next.js builds can upload browser and server maps together. A browser chunk named `foo.js` and a server chunk named `server/app/foo.js` have separate keys.
+
 | Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |
 | [`@errtap/browser`](./sdk-js-browser) | Browser JS | 0.6.3 | `npm install @errtap/browser@0.6.3` | [Browser](https://docs.errtap.com/platforms/browser) |

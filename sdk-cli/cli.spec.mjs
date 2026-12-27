@@ -431,3 +431,15 @@ test('workspace roots are detected, conflicting lockfiles require a choice and u
   assert.match(await run('init --dry-run'), /Package manager: yarn/);
   assert.equal(exists('errtap.mjs'),false);
 });
+
+for (const [next, flags, webpack] of [
+  ["^15.5.0", "", true], ["15.5.1", " --turbo", false],
+  ["16", "", false], ["16", " --webpack", true],
+]) {
+  test("init chooses server map settings for Next " + next + flags, async t => {
+    const { write, run, read } = project(t);
+    write("package.json", JSON.stringify({ scripts: { build: "next build" + flags }, dependencies: { next } }));
+    await run("init --sourcemaps", { ERRTAP_DSN: dsn });
+    assert.equal(read("next.config.mjs").includes("serverSourceMaps: true"), webpack);
+  });
+}
