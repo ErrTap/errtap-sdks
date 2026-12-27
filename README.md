@@ -10,17 +10,11 @@
 
 <p align="center">
   <a href="https://docs.errtap.com"><strong>Documentation</strong></a> ·
-  <a href="https://app.errtap.com">Dashboard</a> ·
+  <a href="https://app.errtap.com/login">Sign in</a> ·
   <a href="https://www.errtap.com/changelog">Changelog</a> ·
   <a href="https://github.com/ErrTap/errtap-sdks/issues">Issues</a> ·
   <a href="./LICENSE">MIT license</a>
 </p>
-
-## Unreleased SDK changes
-
-The JavaScript SDKs now wait for active sends during `flush()` and preserve shared objects in event metadata. Node, Next.js and NestJS leave process crash handling alone when reporting is disabled. Laravel bounds synchronous worker requests and query tracking. The .NET SDK preserves logs containing exceptions or non-finite numbers and distinguishes canceled requests from server errors.
-
-The installation commands below still target published versions.
 
 ## Connect your app
 
@@ -30,13 +24,15 @@ For **Next.js, Vite, Node.js or Expo**, run the [ErrTap CLI](./sdk-cli) in your 
 npx @errtap/cli@0.3.1 init
 ```
 
-The wizard detects your framework, connects your project and installs the SDK. Run `npx @errtap/cli@0.3.1 doctor` to check your credentials without sending an event.
+The wizard detects your framework, installs the SDK and opens your browser so you can sign in and pick a project. New to ErrTap? [Create an account](https://app.errtap.com/signup) first.
+
+Run `npx @errtap/cli@0.3.1 doctor` to check your credentials without sending an event.
 
 [Other package managers](./sdk-cli#run-from-the-app-directory) · [Upgrade an existing installation](https://docs.errtap.com/cli#upgrade-an-existing-installation) · [Keep your Sentry SDK](https://docs.errtap.com/platforms/sentry-sdks)
 
 ## Choose your SDK
 
-Next.js builds can upload browser and server maps together. A browser chunk named `foo.js` and a server chunk named `server/app/foo.js` have separate keys. Browser chunks that share a name keep their paths under `static/`.
+Every package README has the same shape: what it reports, install, set up, check that it works, then the most used options.
 
 | Package | Platform | Published version | Install | Docs |
 | --- | --- | --- | --- | --- |
@@ -64,7 +60,7 @@ npx @errtap/cli@0.3.1 upgrade --dry-run
 
 For Next.js, run `npx @errtap/cli@0.3.1 upgrade --sourcemaps --dry-run`. Check which uploader your build runs. Use `@errtap/next@0.7.1` for `errtap-upload-sourcemaps` or `@errtap/cli@0.3.1` for `errtap sourcemaps upload .next`. Keep one upload step. Review the changes before removing `--dry-run`, then rebuild with a fresh release ID.
 
-The [React Native SDK](./sdk-react-native#install) accepts URL DSNs on runtimes before 0.80 and validates the destination host and port. Enable [Laravel scrubbing](./sdk-laravel-php#install) to redact sensitive arrays and check the output of `beforeSend`.
+The [React Native SDK](./sdk-react-native#set-up) accepts URL DSNs on runtimes before 0.80 and validates the destination host and port. Enable [Laravel scrubbing](./sdk-laravel-php#common-settings) to redact sensitive arrays and check the output of `beforeSend`.
 
 </details>
 
@@ -81,12 +77,12 @@ Original exception and panic text stays local by default. Preserve `context.errt
 
 ## Capture a browser error
 
-Copy your DSN from **Project settings → Client keys** in the [dashboard](https://app.errtap.com). Initialize the SDK once, then capture exceptions that your application handles.
+[Sign in to ErrTap](https://app.errtap.com/login) and copy your DSN from **Project settings → Client keys**. Initialize the SDK once, then capture exceptions that your application handles.
 
 ```js
 import { init, captureException } from '@errtap/browser';
 
-init({ dsn: 'https://et_<key>@<host>/<project>' });
+init({ dsn: 'https://et_<key>@api.errtap.com/<project>' });
 
 try {
   await saveOrder();
@@ -106,16 +102,16 @@ All eight SDKs support manual error capture, structured logs, operation spans, c
 | Feature | Browser | Node.js | Next.js | NestJS | React Native | Laravel | .NET | Go |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Uncaught errors | ✓ | ✓ | Client + server | Filter | ✓ | Hook | Middleware | Defer or middleware |
-| [Error locations and causes](#find-the-cause-of-a-laravel-or-go-error) | — | — | — | — | — | ✓ | — | ✓ |
-| User feedback | ✓ | ✓ | ✓ | ✓ | — | — | — | — |
-| Web Vitals | ✓ | — | Client | — | — | — | — | — |
-| Source maps | curl | curl | Uploader | curl | Uploader | — | — | — |
-| Slow queries and N+1 | — | — | — | — | — | ✓ | — | — |
-| Queue diagnostics | — | — | — | — | — | ✓ | — | — |
-| Session starts | Opt-in | — | Client | — | Opt-in | — | — | — |
-| Cron helper | — | ✓ | Server | ✓ | — | ✓ | ✓ | ✓ |
-| Delivery counters | Opt-in | Opt-in | Opt-in | Opt-in | Opt-in | — | — | ✓ |
-| Offline buffer | Opt-in | Opt-in | Opt-in | Opt-in | Opt-in | — | — | — |
+| [Error locations and causes](#find-the-cause-of-a-laravel-or-go-error) | No | No | No | No | No | ✓ | No | ✓ |
+| User feedback | ✓ | ✓ | ✓ | ✓ | No | No | No | No |
+| Web Vitals | ✓ | No | Client | No | No | No | No | No |
+| Source maps | CLI | CLI | Built in | CLI | Built in | No | No | No |
+| Slow queries and N+1 | No | No | No | No | No | ✓ | No | No |
+| Queue diagnostics | No | No | No | No | No | ✓ | No | No |
+| Session starts | Opt-in | No | Client | No | Opt-in | No | No | No |
+| Cron helper | No | ✓ | Server | ✓ | No | ✓ | ✓ | ✓ |
+| Delivery counters | Opt-in | Opt-in | Opt-in | Opt-in | Opt-in | No | No | ✓ |
+| Offline buffer | Opt-in | Opt-in | Opt-in | Opt-in | Opt-in | No | No | No |
 
 Session and span reporting uses the log quota. Any language can send a cron heartbeat with an HTTP request to the monitor URL.
 
@@ -131,6 +127,12 @@ Session and span reporting uses the log quota. Any language can send a cron hear
 - **Asynchronous ingest.** The API answers `202` once an event is queued; issues appear a moment later.
 
 </details>
+
+## Not released yet
+
+The JavaScript SDKs now wait for active sends during `flush()` and preserve shared objects in event metadata. Node, Next.js and NestJS leave process crash handling alone when reporting is disabled. Laravel bounds synchronous worker requests and query tracking. The .NET SDK preserves logs containing exceptions or non-finite numbers and distinguishes canceled requests from server errors.
+
+The install commands above use the published versions.
 
 ## Work on the SDKs
 

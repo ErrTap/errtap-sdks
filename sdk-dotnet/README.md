@@ -1,9 +1,25 @@
-# ErrTap (.NET)
+![ErrTap](https://raw.githubusercontent.com/ErrTap/errtap-sdks/main/assets/errtap.png)
 
-ASP.NET Core SDK for [ErrTap](https://www.errtap.com). Middleware that reports unhandled exceptions, a client for manual capture and structured logs, and a static facade for code outside dependency injection. No dependencies beyond the ASP.NET Core shared framework.
+# ErrTap for .NET
+
+[![NuGet version](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Find out when your ASP.NET Core app, worker or console app fails, and why. The package needs nothing beyond ASP.NET Core.
 
 - Package: [`ErrTap` v0.3.2](https://www.nuget.org/packages/ErrTap/0.3.2)
 - Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
+
+## What it reports
+
+- Exceptions that escape your request pipeline
+- Exceptions, messages and logs you send yourself
+- Scheduled jobs that fail or never run
+- How long each request takes, if you turn it on
+
+## Requirements
+
+.NET 8 or later. On the older .NET Framework, [use this snippet](https://docs.errtap.com/platforms/dotnet#classic-aspnet-framework).
 
 ## Install
 
@@ -11,7 +27,21 @@ ASP.NET Core SDK for [ErrTap](https://www.errtap.com). Middleware that reports u
 dotnet add package ErrTap --version 0.3.2
 ```
 
-## Quick start
+## Set up
+
+[Sign in to ErrTap](https://app.errtap.com/login), open your project and copy the DSN from **Project settings → Client keys**. New to ErrTap? [Create an account](https://app.errtap.com/signup) first.
+
+**1. Add your DSN** to `appsettings.json`, or set `ErrTap__Dsn` in the environment:
+
+```json
+{
+  "ErrTap": {
+    "Dsn": "https://et_<key>@api.errtap.com/<project>"
+  }
+}
+```
+
+**2. Add ErrTap to your app:**
 
 ```csharp
 // Program.cs
@@ -23,47 +53,30 @@ builder.Services.AddErrTap(o =>
 {
     o.Dsn = builder.Configuration["ErrTap:Dsn"] ?? "";
     o.Environment = builder.Environment.EnvironmentName;
-    o.Release = builder.Configuration["ErrTap:Release"];
+    o.Release = builder.Configuration["ErrTap:Release"]; // your version or commit SHA
 });
 
 var app = builder.Build();
-app.UseErrTap(); // early in the pipeline
-app.MapGet("/", () => "ok");
+
+app.UseExceptionHandler("/error"); // if you use one, put it first
+app.UseErrTap();
+
 app.Run();
 ```
 
-Set `ErrTap__Dsn` in the environment or add the following to `appsettings.json`.
+`UseErrTap` reports the exception and throws it again, so your error pages work as before. Put it *after* `UseExceptionHandler` or the developer exception page. Otherwise they handle the exception before ErrTap sees it.
 
-```json
-{
-  "ErrTap": {
-    "Dsn": "https://et_<key>@<host>/<project>",
-    "Release": "1.4.3"
-  }
-}
+## Check that it works
+
+Add this line before `app.Run()`, open `/errtap-test` and look under **Issues**.
+
+```csharp
+app.MapGet("/errtap-test", () => { throw new Exception("Testing ErrTap"); });
 ```
-
-Copy the DSN from **Project settings → Client keys**.
-
-`AddErrTap` registers `ErrTapClient` and `ErrTapOptions` as singletons and wires the static `ErrTap` facade. `UseErrTap` adds `ErrTapMiddleware`, which reports any exception that escapes the rest of the pipeline and then rethrows it, so your existing exception handling still runs. If you use `UseExceptionHandler` or the developer exception page, add `UseErrTap` after them so exceptions reach ErrTap before they're handled.
-
-Middleware reports include the request path and query as `url`, and the HTTP method and `status: 500` as tags.
-
-## Configuration
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `Dsn` | `string` | `""` | URL DSN, or a bare `et_…` key when `Endpoint` is set |
-| `Endpoint` | `string?` | derived from the DSN | Full ingest URL override, e.g. `https://<host>/ingest/error` |
-| `Environment` | `string` | `"production"` | Environment attached to every event and log |
-| `Release` | `string?` | none | Release identifier for release health and, once the release is registered, regression detection |
-| `Tags` | `IDictionary<string, object?>?` | none | Default tags on errors and logs |
-
-If the DSN can't be resolved, the client is a no-op. `ErrTapClient.Enabled` tells you whether events will be sent.
 
 ## Capturing errors
 
-Inject `ErrTapClient`, or use the static facade:
+Inject `ErrTapClient`, or use the static class:
 
 ```csharp
 try
@@ -76,126 +89,62 @@ catch (Exception ex)
     {
         ["tags"] = new Dictionary<string, object?> { ["flow"] = "checkout" },
         ["context"] = new Dictionary<string, object?> { ["orderId"] = order.Id },
-        ["user"] = new Dictionary<string, object?> { ["id"] = user.Id },
     });
     throw;
 }
 
-ErrTap.ErrTap.CaptureMessage("payment fallback used",
-    new Dictionary<string, object?> { ["level"] = "warning" });
+ErrTap.ErrTap.Info("Checkout started", new Dictionary<string, object?> { ["orderId"] = order.Id });
 ```
 
-The facade class and its namespace are both named `ErrTap`, so call it as `ErrTap.ErrTap.CaptureException(...)` (or add `using ErrTapSdk = ErrTap.ErrTap;`). A bare `ErrTap.CaptureException` resolves to the namespace and doesn't compile.
+The class and its namespace have the same name, so write `ErrTap.ErrTap`. A single `ErrTap.CaptureException` won't compile.
 
-The extra dictionary is merged into the event. Supported keys: `tags`, `context`, `user`, `level`, `fingerprint`, `url`, `release`, `environment`. Event tags merge with the configured `Tags`. Event values win on duplicate keys. Events carry the .NET runtime version in their context.
+## Console apps and workers
 
-## Logs
-
-```csharp
-ErrTap.ErrTap.Info("checkout started", new Dictionary<string, object?> { ["orderId"] = id });
-// also Debug, Warning, Error, and client.Log(level, message, data)
-```
-
-Logs appear on the project's **Logs** page.
-
-## Without dependency injection
-
-For console apps and workers:
+Start the client yourself, and wait for events to be sent before the process exits:
 
 ```csharp
-ErrTap.ErrTap.Init(new ErrTapOptions { Dsn = Environment.GetEnvironmentVariable("ERRTAP_DSN") ?? "" });
+ErrTap.ErrTap.Init(new ErrTapOptions
+{
+    Dsn = Environment.GetEnvironmentVariable("ERRTAP_DSN") ?? "",
+});
 
-ErrTap.ErrTap.CaptureMessage("worker started");
+// your work
 
-// sends are asynchronous; wait for them before a short-lived process exits
 await ErrTap.ErrTap.FlushAsync();
 ```
 
-Starting with 0.3.2, the host drains pending sends on shutdown. The middleware preserves the original exception even when custom formatting throws. The event falls back to the exception type if the message or stack cannot be formatted.
+Apps that use `AddErrTap` do this on a normal shutdown.
 
-`ErrTapClient` also accepts your own `HttpClient`, and disposing the client flushes pending sends.
+## Options
 
-## User feedback and Web Vitals
+| Option | Default | What it does |
+| --- | --- | --- |
+| `Dsn` | required | Where to send events. A missing or invalid DSN turns the SDK off |
+| `Environment` | `production` | The environment on every event |
+| `Release` | none | Your version or commit SHA |
+| `Tags` | none | Tags on every error and log |
+| `TraceHttp` | `false` | Time every request. Each one sends a log |
+| `ScrubSensitive` | `false` | Mask common secret fields |
+| `BeforeSend` | none | Edit an event, or return `false` to drop it |
+| `GetContext` | none | Add details to every event |
+| `OnDiagnostic` | none | See what happened to each event |
+| `Endpoint` | from the DSN | Send errors to another address |
 
-Not available in this SDK. Collect feedback in the browser with [`@errtap/browser`](../sdk-js-browser#user-feedback), or `POST /ingest/feedback` from your server.
+Reports from `UseErrTap` include the request path, method and request ID. They leave out the query string, headers and body.
 
-## Releases
+## Learn more
 
-Set `Release` per deploy and mark deploys from CI with an upload token (Project settings → Upload tokens):
+- [Watch scheduled jobs](https://docs.errtap.com/platforms/dotnet#cron-runs)
+- [Add context to errors](https://docs.errtap.com/guides/add-context#net)
+- [Time operations](https://docs.errtap.com/guides/time-operations)
+- [Protect sensitive data](https://docs.errtap.com/guides/protect-data)
 
-```bash
-curl -fsS -X POST "${ERRTAP_ORIGIN:?Set the ingest origin from your DSN}/ingest/release" \
-  -H "Authorization: Bearer $ERRTAP_AUTH_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"version":"1.4.3","environment":"production"}'
-```
+## Get help
 
-## Cron heartbeats
-
-Use `CheckInAsync` for start and completion markers. For a simple success ping, POST the monitor's ping URL when a scheduled job succeeds:
-
-```csharp
-await http.PostAsync(config["ErrTap:NightlyHeartbeatUrl"], null);
-```
-
-## Delivery behaviour
-
-- Sends run in the background and never block or throw into the request.
-- Each request carries an `Idempotency-Key` and uses a 5-second timeout per request, including when you pass your own `HttpClient`.
-- Network errors, `408` and `5xx` are retried twice; other `4xx` are not.
-- On `429`, that endpoint is paused for the `Retry-After` period. For monthly quota and priority reserve limits, the client allows another attempt after at most one hour.
-- The `429` pause and the cap of 100 unfinished requests apply per endpoint, so a paused or backed-up log endpoint doesn't stop error delivery. There is no client-side per-minute budget.
-
-## Troubleshooting
-
-- **Nothing is reported.** Check `ErrTapClient.Enabled`. An empty or malformed DSN disables the client silently.
-- **Handled exceptions are missing.** `UseErrTap` only sees exceptions that escape the pipeline. Place it after `UseExceptionHandler`, or capture handled ones manually.
-- **Events lost when a job exits.** Call `await ErrTap.ErrTap.FlushAsync()` before the process ends.
-
-## Requirements
-
-- .NET 8 or later (`net8.0`), ASP.NET Core shared framework.
-
-## Links
-
-- [.NET docs](https://docs.errtap.com/platforms/dotnet)
-- [Issues](https://github.com/ErrTap/errtap-sdks/issues)
+- [Troubleshooting](https://docs.errtap.com/troubleshooting): nothing arrives, unreadable stack traces, `401` and `429`
+- [Report a bug or request a feature](https://github.com/ErrTap/errtap-sdks/issues). Include the SDK version and a small example, without your keys.
+- Security problem? Email [security@errtap.com](mailto:security@errtap.com) privately.
 
 ## License
 
-MIT
-
-## Diagnostics and tracing in 0.3.0
-
-These options require SDK 0.3.0 or later.
-
-### Request context and delivery
-
-Set these options in `AddErrTap`. The client reads the current .NET Activity trace and span IDs. The middleware also includes the request identifier with captured exceptions.
-
-```csharp
-options.TraceHttp = true;
-options.ScrubSensitive = true;
-options.BeforeSend = (payload, kind) => {
-    payload.Remove("private");
-    return true;
-};
-options.OnDiagnostic = (outcome, status) => Console.WriteLine(outcome);
-```
-
-HTTP tracing uses route templates and sends one timing log per request. `ScrubSensitive` masks common credential fields and strips URL parameters from error and log payloads. Free text may still contain personal data. Return false from `BeforeSend` to drop a payload. `GetContext` accepts a callback returning a dictionary of request-local values. A `user` entry is applied only to errors. A failing `GetContext` leaves the original report intact. A failing `BeforeSend` drops the report. Scrubbing also covers fields added by `BeforeSend`.
-
-### Operations and cron runs
-
-Use an injected `ErrTapClient`. Each span uses one log. Give operations a stable label and exclude SQL text. Always keep the full heartbeat URL server-side. Use a distinct run ID for every execution and pass it to both check-ins. For failed jobs, supply `"failure"` with a sanitized error summary.
-
-```csharp
-var runId = Guid.NewGuid().ToString("N");
-await client.CheckInAsync(heartbeatUrl, "start", runId);
-client.RecordSpan("db.query", "load products", elapsed);
-await client.CheckInAsync(heartbeatUrl, "success", runId, (int)elapsed.TotalMilliseconds);
-```
-
-## Unreleased delivery fixes
-
-With a URL DSN, an empty or whitespace-only `Endpoint` uses the DSN origin. Structured logs serialize exceptions as text and non-finite numbers as strings. The generic logger maps `warn` to `warning` and `critical` to `error`. A canceled request that throws a cancellation or I/O exception still propagates to ASP.NET Core. ErrTap skips the crash report and uses status 499 for the optional HTTP span.
+[MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
