@@ -142,6 +142,24 @@ Release `@errtap/cli` independently of the runtime SDK patch train. Apply the `S
 
 The Next.js uploader shares map pairing code with the CLI. Run `node sdk/sync.mjs` after changing the Next.js map helpers and check that the CLI archive contains `src/link.mjs`.
 
+## First release of the Vue, Nuxt and Fastify packages
+
+`@errtap/vue`, `@errtap/nuxt` and `@errtap/fastify` start at 0.1.0. They need `@errtap/browser@^0.6.4` and `@errtap/node@^0.5.4`, which are on npm. From a tested checkout of main, signed in to the npm publisher account, run this once per package:
+
+```bash
+npm publish -w @errtap/vue --access public
+npm publish -w @errtap/nuxt --access public
+npm publish -w @errtap/fastify --access public
+```
+
+After each one is on npm:
+
+1. Install it in an app outside this repository and check that a test error arrives.
+2. Add its integrity to `scripts/sdk-artifacts.json`.
+3. Change the Vue and Fastify guides in `frontend/content/docs/platforms/javascript/` to use the package, add a Nuxt guide, and remove the "not on npm yet" note from `sdk/README.md`.
+
+They report as `@errtap/browser` and `@errtap/node`, so SDK health shows those packages. To give them their own name there, add it to `sdk/sdk-js/browser.js` and `sdk/sdk-js/node.js`, release the base packages, then add the new packages to `published.ts`.
+
 ## Future releases
 
 For future npm changes, check live versions first. Update identity constants, manifests, wrapper ranges, application dependencies and SDK docs together. Run `node sdk/sync.mjs`, `npm install --package-lock-only --ignore-scripts`, tests and dry-runs. Update the runbook inventory and version checks together. Only published versions belong in the API registry fallback.

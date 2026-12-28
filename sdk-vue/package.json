@@ -1,0 +1,41 @@
+{
+  "name": "@errtap/vue",
+  "version": "0.1.0",
+  "description": "ErrTap error tracking for Vue 3",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@errtap/browser": "^0.6.4"
+  },
+  "peerDependencies": {
+    "vue": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ErrTap/errtap-sdks.git",
+    "directory": "sdk-vue"
+  },
+  "homepage": "https://docs.errtap.com",
+  "bugs": {
+    "url": "https://github.com/ErrTap/errtap-sdks/issues"
+  },
+  "keywords": [
+    "error-tracking",
+    "monitoring",
+    "observability",
+    "errtap",
+    "vue",
+    "vue-plugin"
+  ]
+}

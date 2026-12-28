@@ -45,6 +45,8 @@ Every package README has the same shape: what it reports, install, set up, check
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.5.0 | `dotnet add package ErrTap --version 0.5.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 | [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.4.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` | [Go](https://docs.errtap.com/platforms/go) |
 
+Packages for [Vue](./sdk-vue), [Nuxt](./sdk-nuxt) and [Fastify](./sdk-fastify) are ready here but not on npm yet. Until then, follow the [Vue](https://docs.errtap.com/platforms/javascript/vue) and [Fastify](https://docs.errtap.com/platforms/javascript/fastify) guides, which use the browser and Node.js SDKs.
+
 For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others came out with 0.5.0.
 
 A [Python package](./sdk-python) with Django support is ready here but not on PyPI yet. Until then, follow the [Python guide](https://docs.errtap.com/platforms/python).
