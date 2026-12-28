@@ -42,8 +42,8 @@ Every package README has the same shape: what it reports, install, set up, check
 | [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.4 | `npm install @errtap/nestjs@0.5.4` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
 | [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+ / Expo | 0.5.6 | `npm install @errtap/react-native@0.5.6` | [React Native](https://docs.errtap.com/platforms/react-native) |
 | [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.6.1 | `composer require errtap/laravel:0.6.1` | [Laravel](https://docs.errtap.com/platforms/laravel) |
-| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.3.3 | `dotnet add package ErrTap --version 0.3.3` | [.NET](https://docs.errtap.com/platforms/dotnet) |
-| [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.3.1 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1` | [Go](https://docs.errtap.com/platforms/go) |
+| [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.4.0 | `dotnet add package ErrTap --version 0.4.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
+| [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.4.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` | [Go](https://docs.errtap.com/platforms/go) |
 
 For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others come out with 0.5.0.
 
