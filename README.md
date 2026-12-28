@@ -48,7 +48,7 @@ Every package README has the same shape: what it reports, install, set up, check
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.5.1 | `dotnet add package ErrTap --version 0.5.1` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 | [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.4.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` | [Go](https://docs.errtap.com/platforms/go) |
 | [`errtap` for Python](./sdk-python) | Python 3.9+, with Django | 0.1.0 | `pip install errtap==0.1.0` | [Python](https://docs.errtap.com/platforms/python) |
-| [`errtap` for Ruby](./sdk-ruby) | Ruby 3.2+, Rails 7.2+ | 0.1.0 | `gem install errtap -v 0.1.0` | [Ruby](https://docs.errtap.com/platforms/ruby) |
+| [`errtap` for Ruby](./sdk-ruby) | Ruby 3.2+, Rails 7.2+ | 0.1.0 | `bundle add errtap --version 0.1.0` | [Ruby](https://docs.errtap.com/platforms/ruby) |
 
 For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others are available at 0.5.1.
 

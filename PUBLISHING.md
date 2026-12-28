@@ -106,7 +106,7 @@ gem build errtap.gemspec
 gem push errtap-<version>.gem
 ```
 
-RubyGems only accepts it from an account with two-factor authentication. Then install it in an app outside this repository, check that a test error arrives, and update the version in `README.md` and `sdk/README.md`.
+RubyGems only accepts it from an account with two-factor authentication. Then install it in an app outside this repository, check that a test error arrives, then update `published.ts` and run `npm run docs:sdks`.
 
 Events carry the SDK name `errtap-ruby`, because the .NET package is also called ErrTap.
 
@@ -127,7 +127,7 @@ uv build
 uv publish
 ```
 
-PyPI only accepts an API token: enter `__token__` as the username and the token as the password. Then install it in an app outside this repository, check that a test error arrives, and update the version in `README.md` and `sdk/README.md`.
+PyPI only accepts an API token: enter `__token__` as the username and the token as the password. Then install it in an app outside this repository, check that a test error arrives, then update `published.ts` and run `npm run docs:sdks`.
 
 Events carry the SDK name `errtap-python`, because the .NET package is also called ErrTap.
 
@@ -157,9 +157,9 @@ The Next.js uploader shares map pairing code with the CLI. Run `node sdk/sync.mj
 npm publish -w @errtap/vue -w @errtap/nuxt -w @errtap/fastify --access public
 ```
 
-npm asks you to approve it in the browser, and can take a few minutes to list a new package. Then install each one in an app outside this repository, check that a test error arrives, add its integrity to `scripts/sdk-artifacts.json` and update the versions in `README.md` and `sdk/README.md`.
+npm asks you to approve it in the browser, and can take a few minutes to list a new package. Then install each one in an app outside this repository, check that a test error arrives, add its integrity to `scripts/sdk-artifacts.json`, update `published.ts` and run `npm run docs:sdks`. Update the install line in the package README by hand.
 
-They report as `@errtap/browser` and `@errtap/node`, so SDK health shows those packages. To give them their own name there, add it to `sdk/sdk-js/browser.js` and `sdk/sdk-js/node.js`, release the base packages, then add the new packages to `published.ts`.
+They report as `@errtap/browser` and `@errtap/node`, so SDK health shows those packages. To give them their own name there, add it to `sdk/sdk-js/browser.js` and `sdk/sdk-js/node.js`, then release the base packages.
 
 ## Future releases
 
