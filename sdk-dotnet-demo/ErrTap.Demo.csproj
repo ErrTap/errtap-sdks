@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <UserSecretsId>errtap-dotnet-demo</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <Protobuf Include="stock.proto" GrpcServices="Both" />
+    <Content Update="NLog.config;log4net.config" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../sdk-dotnet-integrations/ErrTap.*/ErrTap.*.csproj" Exclude="../sdk-dotnet-integrations/ErrTap.Quartz3/*.csproj" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageReference Include="NLog" Version="6.2.2" />
+    <PackageReference Include="log4net" Version="3.7.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Quartz.Extensions.Hosting" Version="4.10.1" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
+  </ItemGroup>
+</Project>

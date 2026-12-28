@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Report Serilog errors to ErrTap and send log lines to ErrTap Logs.</Description>
+    <PackageTags>ErrTap;Error-Tracking;Serilog;Logging</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Serilog" Version="4.0.0" />
+  </ItemGroup>
+</Project>

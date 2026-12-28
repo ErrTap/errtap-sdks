@@ -7,7 +7,7 @@
     <RootNamespace>ErrTap</RootNamespace>
     <AssemblyName>ErrTap</AssemblyName>
     <PackageId>ErrTap</PackageId>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <Authors>ErrTap</Authors>
     <Description>Official SDK for ErrTap - Error tracking, logs and cron monitoring for ASP.NET Core, workers and console apps.</Description>
     <PackageProjectUrl>https://www.errtap.com</PackageProjectUrl>

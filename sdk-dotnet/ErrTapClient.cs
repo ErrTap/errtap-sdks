@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Collections.Concurrent;
@@ -117,9 +118,10 @@ public sealed class ErrTapClient : IDisposable
             }
             catch { /* the request ended meanwhile */ }
         }
-        if (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity)
+        // An event that names its own trace must not borrow a parent from the current one.
+        if (context["traceId"] == null && Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity)
         {
-            context["traceId"] ??= activity.TraceId.ToString();
+            context["traceId"] = activity.TraceId.ToString();
             context["spanId"] ??= activity.SpanId.ToString();
             if (activity.ParentSpanId != default) context["parentSpanId"] ??= activity.ParentSpanId.ToString();
         }
@@ -166,8 +168,48 @@ public sealed class ErrTapClient : IDisposable
         Info("errtap.span", context);
     }
 
+    /// <summary>Record a finished <see cref="Activity"/> as a span, with its own IDs, duration and status.</summary>
+    public void RecordSpan(Activity activity, string operation, string name)
+    {
+        var context = new Dictionary<string, object?>
+        {
+            ["operation"] = operation, ["name"] = Truncate(name, 200), ["durationMs"] = Math.Max(0, activity.Duration.TotalMilliseconds),
+            ["status"] = activity.Status == ActivityStatusCode.Error ? "error" : "ok",
+            ["traceId"] = activity.TraceId.ToString(), ["spanId"] = activity.SpanId.ToString(),
+        };
+        if (activity.ParentSpanId != default) context["parentSpanId"] = activity.ParentSpanId.ToString();
+        Info("errtap.span", context);
+    }
+
+    /// <summary>
+    /// Handle a line from a logging library: an issue from <paramref name="minimumIssueLevel"/> up, and a
+    /// line in Logs from <paramref name="minimumLogLevel"/> up. <paramref name="source"/> names the library,
+    /// so a line that arrives through two of them is reported once.
+    /// </summary>
+    public void CaptureLogEvent(ErrTapLogEvent logEvent, LogLevel minimumLogLevel = LogLevel.None, LogLevel minimumIssueLevel = LogLevel.Error, string source = "")
+    {
+        try { _logEvents.Write(logEvent, minimumLogLevel, minimumIssueLevel, source); }
+        catch { /* A log call must never throw into the application. */ }
+    }
+
+    /// <summary>
+    /// For integrations that report a library's failures themselves, with more detail than its log lines have.
+    /// Matching lines create no issue. They still go to Logs.
+    /// </summary>
+    public void SkipIssuesWhen(Func<ErrTapLogEvent, bool> handledElsewhere) => _logEvents.SkipIssuesWhen(handledElsewhere);
+
+    /// <summary>Tell a cron monitor that a job started. Call <see cref="ErrTapCheckIn.Finish"/> when it ends.</summary>
+    public ErrTapCheckIn BeginCheckIn(string url) => new(this, url);
+
     /// <summary>Post a heartbeat to a configured token URL without attaching an ErrTap DSN.</summary>
-    public async Task<bool> CheckInAsync(string url, string status = "success", string? runId = null, int? durationMs = null, string? error = null)
+    public Task<bool> CheckInAsync(string url, string status = "success", string? runId = null, int? durationMs = null, string? error = null)
+    {
+        var send = SendCheckInAsync(url, status, runId, durationMs, error);
+        Track(send); // so a shutdown flush waits for it
+        return send;
+    }
+
+    private async Task<bool> SendCheckInAsync(string url, string status, string? runId, int? durationMs, string? error)
     {
         try
         {
@@ -187,6 +229,7 @@ public sealed class ErrTapClient : IDisposable
     private const int MaxInFlight = 100;
     private static readonly TimeSpan FatalFlush = TimeSpan.FromSeconds(2);
 
+    private readonly LogEventWriter _logEvents;
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
     // null when the DSN didn't resolve — the client becomes a no-op, matching every
@@ -211,6 +254,7 @@ public sealed class ErrTapClient : IDisposable
     public ErrTapClient(ErrTapOptions options, HttpClient? httpClient = null)
     {
         _options = options;
+        _logEvents = new LogEventWriter(this);
         var resolved = DsnResolver.Resolve(options.Dsn, options.Endpoint);
 
         _dsnKey = resolved?.Key;
@@ -227,7 +271,9 @@ public sealed class ErrTapClient : IDisposable
         }
         else
         {
-            _http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            // Without a propagator, .NET doesn't trace these requests. Otherwise a tracing library would
+            // turn each report into a span, and reporting that span into another.
+            _http = new HttpClient(new SocketsHttpHandler { ActivityHeadersPropagator = null }) { Timeout = TimeSpan.FromSeconds(5) };
             _ownsHttp = true;
         }
     }
@@ -452,6 +498,14 @@ public sealed class ErrTapClient : IDisposable
         }
     }
 
+    internal void Track(Task task)
+    {
+        var id = Interlocked.Increment(ref _nextPendingId);
+        _pending[id] = task;
+        _ = task.ContinueWith(_ => _pending.TryRemove(id, out Task? _), CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
     /// <summary>Wait for all telemetry already queued by this client.</summary>
     public async Task FlushAsync()
     {
@@ -552,6 +606,9 @@ public static class ErrTap
             catch { /* never throw on the finalizer thread */ }
         };
     }
+
+    /// <summary>The client in use, or null before <see cref="Init"/> or <c>AddErrTap</c>.</summary>
+    public static ErrTapClient? Client => _client;
 
     public static void Init(ErrTapOptions options) => UseClient(new ErrTapClient(options));
 

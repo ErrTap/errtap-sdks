@@ -1,0 +1,27 @@
+<Project>
+  <!-- Shared by every ErrTap.* integration package. They are released together with ErrTap, so they take its version. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ErrTap</RootNamespace>
+    <AssemblyName>$(MSBuildProjectName)</AssemblyName>
+    <PackageId>$(MSBuildProjectName)</PackageId>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../sdk-dotnet/ErrTap.csproj')), '&lt;Version&gt;([0-9.]+)&lt;/Version&gt;').Groups[1].Value)</Version>
+    <Authors>ErrTap</Authors>
+    <PackageProjectUrl>https://docs.errtap.com/platforms/dotnet-packages</PackageProjectUrl>
+    <PackageIcon>errtap.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/ErrTap/errtap-sdks</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../sdk-dotnet/ErrTap.csproj" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../assets/errtap.png" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

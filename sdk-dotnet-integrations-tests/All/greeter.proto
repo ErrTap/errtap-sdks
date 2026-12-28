@@ -1,0 +1,7 @@
+syntax = "proto3";
+option csharp_namespace = "Demo";
+service Greeter {
+  rpc Say (Hello) returns (Hello);
+  rpc Stream (Hello) returns (stream Hello);
+}
+message Hello { string text = 1; }

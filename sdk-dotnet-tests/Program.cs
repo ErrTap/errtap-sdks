@@ -325,7 +325,7 @@ static async Task DiagnosticsAndSpans()
     Assert(outcomes.Contains("filtered") && handler.Attempts == 3, "filtered events are never sent");
     var log = JsonDocument.Parse(handler.Bodies[0]).RootElement;
     var ctx = log.GetProperty("context");
-    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.4.0", "version protected");
+    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.5.0", "version protected");
     Assert(ctx.GetProperty("apiKey").GetString() == "[redacted]", "scrubs additions by BeforeSend");
     Assert(ctx.GetProperty("authorization").GetString() == "[redacted]" && !log.TryGetProperty("user", out _), "scrubs log");
     var span = JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("context");

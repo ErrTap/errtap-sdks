@@ -45,6 +45,8 @@ Every package README has the same shape: what it reports, install, set up, check
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.4.0 | `dotnet add package ErrTap --version 0.4.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 | [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.4.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` | [Go](https://docs.errtap.com/platforms/go) |
 
+For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others come out with 0.5.0.
+
 Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12+.
 
 For Go, commit the resolved version in your app’s `go.mod` for reproducible builds.
@@ -134,6 +136,8 @@ Session and span reporting uses the log quota. Any language can send a cron hear
 - `sdk-js/` is the shared source for the browser and Node SDKs. `sdk-js-browser/index.js`, `sdk-node/index.js` and `sdk-react-native/telemetry.js` are generated from it with `node sync.mjs`; edit `sdk-js/`, not the generated files.
 - One folder per published package; each has its own `README.md`.
 - `sdk-dotnet-tests/` holds transport tests for the .NET SDK.
+- `sdk-dotnet-integrations/` holds the `ErrTap.*` add-on packages for .NET, and `sdk-dotnet-integrations-tests/` tests them.
+- `sdk-dotnet-demo/` is a [demo app](./sdk-dotnet-demo) that uses every .NET package.
 - Run `go vet ./...` and `go test -race ./...` from `sdk-go/`.
 - Run the JS SDK tests with `npm run test:sdk` from the ErrTap monorepo root.
 

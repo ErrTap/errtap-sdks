@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Report failed Quartz.NET 4 jobs to ErrTap and monitor schedules. For Quartz.NET 3, use ErrTap.Quartz3.</Description>
+    <PackageTags>ErrTap;Error-Tracking;Quartz;Cron;Background-Jobs</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Quartz" Version="[4.0.0,5.0.0)" />
+  </ItemGroup>
+</Project>

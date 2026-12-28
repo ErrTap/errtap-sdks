@@ -6,21 +6,27 @@ _Software breaks, usually while you're looking at something else. ErrTap tells y
 [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
 
-One package covers modern .NET. Find your type of app:
+Start with `ErrTap`. Add the others for the libraries your app already uses:
 
-| Your app | Package | Documentation |
-| --- | :---: | :---: |
-| **ASP.NET Core** | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#set-it-up) |
-| **Workers and console apps** | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#console-apps-and-workers) |
-| **Cron jobs** | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#cron-runs) |
-| **ASP.NET on .NET Framework** | No package, use a snippet | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#classic-aspnet-framework) |
+| Package | Use it for | NuGet | Documentation |
+| --- | --- | :---: | :---: |
+| **ErrTap** | ASP.NET Core, workers, console apps and `ILogger` | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet) |
+| **ErrTap.Serilog** | Serilog | [![NuGet](https://img.shields.io/nuget/v/ErrTap.Serilog.svg)](https://www.nuget.org/packages/ErrTap.Serilog) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#serilog) |
+| **ErrTap.NLog** | NLog | [![NuGet](https://img.shields.io/nuget/v/ErrTap.NLog.svg)](https://www.nuget.org/packages/ErrTap.NLog) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#nlog) |
+| **ErrTap.Log4Net** | log4net | [![NuGet](https://img.shields.io/nuget/v/ErrTap.Log4Net.svg)](https://www.nuget.org/packages/ErrTap.Log4Net) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#log4net) |
+| **ErrTap.EntityFrameworkCore** | Entity Framework Core | [![NuGet](https://img.shields.io/nuget/v/ErrTap.EntityFrameworkCore.svg)](https://www.nuget.org/packages/ErrTap.EntityFrameworkCore) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#entity-framework-core) |
+| **ErrTap.OpenTelemetry** | OpenTelemetry | [![NuGet](https://img.shields.io/nuget/v/ErrTap.OpenTelemetry.svg)](https://www.nuget.org/packages/ErrTap.OpenTelemetry) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#opentelemetry) |
+| **ErrTap.AspNetCore.Grpc** | gRPC services on ASP.NET Core | [![NuGet](https://img.shields.io/nuget/v/ErrTap.AspNetCore.Grpc.svg)](https://www.nuget.org/packages/ErrTap.AspNetCore.Grpc) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#grpc) |
+| **ErrTap.Hangfire** | Hangfire | [![NuGet](https://img.shields.io/nuget/v/ErrTap.Hangfire.svg)](https://www.nuget.org/packages/ErrTap.Hangfire) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#hangfire) |
+| **ErrTap.Quartz** | Quartz.NET 4 | [![NuGet](https://img.shields.io/nuget/v/ErrTap.Quartz.svg)](https://www.nuget.org/packages/ErrTap.Quartz) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#quartz) |
+| **ErrTap.Quartz3** | Quartz.NET 3 | [![NuGet](https://img.shields.io/nuget/v/ErrTap.Quartz3.svg)](https://www.nuget.org/packages/ErrTap.Quartz3) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet-packages#quartz) |
 
-The package needs .NET 8 or later and the ASP.NET Core runtime. It has no other dependencies.
+`ErrTap` needs .NET 8 or later and the ASP.NET Core runtime. `ErrTap.Quartz` needs .NET 10, like Quartz.NET 4 itself. On the older .NET Framework, [use a snippet](https://docs.errtap.com/platforms/dotnet#classic-aspnet-framework) instead.
 
 ## Install
 
 ```bash
-dotnet add package ErrTap --version 0.4.0
+dotnet add package ErrTap
 ```
 
 Then add two lines to `Program.cs`:
@@ -42,20 +48,23 @@ ErrTap now reports unhandled exceptions, crashes and anything you log with `LogE
 
 ## Documentation
 
-Click a badge in the table above for the guide to your type of app. These cover the rest:
+Click a badge in the table above for the guide to each package. These cover the rest:
 
+- [Workers and console apps](https://docs.errtap.com/platforms/dotnet#console-apps-and-workers)
+- [Cron jobs](https://docs.errtap.com/platforms/dotnet#cron-runs)
 - [Check that it works](https://docs.errtap.com/platforms/dotnet#check-that-it-works)
 - [Report errors and logs yourself](https://docs.errtap.com/platforms/dotnet#report-errors-and-logs-yourself)
 - [All options](https://docs.errtap.com/platforms/dotnet#options)
 - [Add context to errors](https://docs.errtap.com/guides/add-context#net)
 - [Time operations](https://docs.errtap.com/guides/time-operations)
 - [Protect sensitive data](https://docs.errtap.com/guides/protect-data)
+- [Demo app that uses every package](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo)
 
 Using something else? ErrTap also has [SDKs for JavaScript, Laravel and Go](https://github.com/ErrTap/errtap-sdks).
 
 ## Resources
 
-- Package: [`ErrTap` v0.4.0](https://www.nuget.org/packages/ErrTap/0.4.0)
+- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.5.0)
 - [Documentation](https://docs.errtap.com/platforms/dotnet)
 - [Troubleshooting](https://docs.errtap.com/troubleshooting)
 - [Changelog](https://www.errtap.com/changelog)
