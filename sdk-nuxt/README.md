@@ -27,7 +27,7 @@ Errors with a `4xx` status, such as `createError({ statusCode: 404 })`, are norm
 ## Install
 
 ```bash
-npm install @errtap/nuxt
+npm install @errtap/nuxt@0.1.1
 ```
 
 ## Set up

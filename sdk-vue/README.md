@@ -22,7 +22,7 @@ Report errors from your Vue 3 app, with the component or route that failed.
 Vue 3 is required.
 
 ```bash
-npm install @errtap/vue
+npm install @errtap/vue@0.1.1
 ```
 
 ## Set up

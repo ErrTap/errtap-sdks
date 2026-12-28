@@ -9,7 +9,7 @@
 
 Find out when your app breaks on someone else's phone. `@errtap/react-native` works with Expo and plain React Native, on iOS and Android, and has no dependencies.
 
-- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.7)
+- Package: [`@errtap/react-native` v0.5.7](https://www.npmjs.com/package/@errtap/react-native/v/0.5.7)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## What it reports
@@ -28,7 +28,7 @@ React Native 0.72 or later, or Expo. The source map uploader needs Node.js 18 or
 ## Install
 
 ```bash
-npm install @errtap/react-native
+npm install @errtap/react-native@0.5.7
 ```
 
 **Using Expo?** `npx @errtap/cli@latest init` installs the package and connects your project.

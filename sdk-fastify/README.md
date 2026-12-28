@@ -22,7 +22,7 @@ Report every failed request from your Fastify app by registering one plugin. You
 You need Fastify 4.10 or later and Node.js 18 or later (20 for Fastify 5).
 
 ```bash
-npm install @errtap/fastify
+npm install @errtap/fastify@0.1.1
 ```
 
 ## Set up

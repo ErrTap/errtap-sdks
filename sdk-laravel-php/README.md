@@ -9,7 +9,7 @@
 
 Find out when your Laravel app fails, where it happened and why. The package covers requests, commands and queued jobs.
 
-- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.6.2)
+- Package: [`errtap/laravel` v0.6.2](https://packagist.org/packages/errtap/laravel#v0.6.2)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## What it reports
@@ -26,7 +26,7 @@ PHP 8.1 or later with the `curl` and `mbstring` extensions.
 ## Install
 
 ```bash
-composer require errtap/laravel
+composer require errtap/laravel:0.6.2
 ```
 
 Laravel finds the package on its own.
@@ -135,7 +135,7 @@ Schedule::command('invoices:generate')
 | `ERRTAP_ENV` | `APP_ENV` | The environment on every event |
 | `ERRTAP_RELEASE` | none | Your version. Use the full commit SHA for GitHub links |
 | `ERRTAP_REPOSITORY` | none | `owner/repository`, to link each line to GitHub |
-| `ERRTAP_SCRUB_SENSITIVE` | `false` | Mask common secret fields |
+| `ERRTAP_SCRUB_SENSITIVE` | `true` | Mask common secret fields |
 | `ERRTAP_INCLUDE_EXCEPTION_MESSAGES` | `false` | Send original exception text |
 | `ERRTAP_DB_MONITOR` | `true` | Report slow and repeated queries |
 | `ERRTAP_SLOW_QUERY_MS` | `500` | What counts as slow |

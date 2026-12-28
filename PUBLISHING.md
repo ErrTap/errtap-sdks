@@ -4,6 +4,13 @@
 
 | Package | Previous | Published | Changes |
 |---|---|---|---|
+| @errtap/browser | 0.6.4 | 0.6.5 | Mask nested credentials by default, including fields added in callbacks |
+| @errtap/node, @errtap/nestjs | 0.5.4 | 0.5.5 | Default to field masking on the server |
+| @errtap/next | 0.7.2 | 0.7.3 | Require the updated browser and server clients |
+| @errtap/react-native | 0.5.6 | 0.5.7 | Mask common secret fields by default |
+| @errtap/vue, @errtap/nuxt, @errtap/fastify | 0.1.0 | 0.1.1 | Require clients that mask by default |
+| ErrTap and all nine .NET integrations | 0.5.0 | 0.5.1 | Enable credential masking by default and raise the Newtonsoft.Json and OpenTelemetry dependency minimums |
+| errtap/laravel | 0.6.1 | 0.6.2 | Mask common credential fields before and after event filters by default |
 | github.com/ErrTap/errtap-sdks/sdk-go | 0.3.1 | 0.4.0 | Add request spans, nested spans and trace propagation. Shorter README and runnable examples |
 | ErrTap (.NET) | 0.3.3 | 0.4.0 | Report crashes, unobserved tasks and `ILogger` errors, and add the signed-in user's ID. A minor version because upgraded apps report more by default |
 | ErrTap (.NET) | 0.4.0 | 0.5.0 | Report a log line once when it arrives through `ILogger` and a logging library, create one issue for a failed Quartz job, and leave ErrTap's own requests out of OpenTelemetry traces |
@@ -55,7 +62,7 @@
 
 ## 1. Verify and publish
 
-The releases verified above are complete. Run `bash scripts/publish-sdk-patches.sh --verify` to recheck them. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
+The tables above list confirmed publications. Run `bash scripts/publish-sdk-patches.sh --verify` to check whether every target in the current release is live. For the next release, update the targets and package fingerprints first. Run only one publisher at a time. Wait for each npm approval and indexing before continuing. A successful upload can remain pending until you approve the release in your browser.
 
 Use a clean, full checkout of the tested monorepo commit after CI and the source mirrors pass. You need Node 24 (24.9 or later, `nvm use`; other majors compress the archives differently and change the fingerprints), PHP, Composer, .NET 8, GitHub push access and the npm publisher account. The NuGet workflow uses the repository's existing trusted publishing policy. The app deployment and mirror sync publish no packages.
 
@@ -67,7 +74,7 @@ bash scripts/publish-sdk-patches.sh --publish
 bash scripts/publish-sdk-patches.sh --verify
 ```
 
-Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js and React Native in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.3.3` starts the NuGet workflow and the script waits for indexing.
+Only `--publish` writes to remotes. The script checks the full train before the first release. It pushes the Laravel tag to the standalone repository, verifies the Packagist commit, then publishes browser, Node, NestJS, Next.js, React Native, Vue, Nuxt and Fastify in order. Every npm archive is packed, checked and compared against registry integrity before advancing. Finally the monorepo tag `dotnet-v0.5.1` starts the NuGet workflow and the script waits for indexing.
 
 If approval, indexing or authentication interrupts the run, inspect the registry and GitHub Actions. Finish any requested npm approval. Rerun from the same checkout. Existing releases with matching contents are skipped. Never move a published tag. If the NuGet tag exists and the workflow failed, repair the failure and rerun the original workflow on the release tag. Inspect package contents on a mismatch and use a new reviewed version for corrections.
 

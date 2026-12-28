@@ -26,7 +26,7 @@ Start with `ErrTap`. Add the others for the libraries your app already uses:
 ## Install
 
 ```bash
-dotnet add package ErrTap
+dotnet add package ErrTap --version 0.5.1
 ```
 
 Then add two lines to `Program.cs`:
@@ -64,7 +64,7 @@ Using something else? ErrTap also has [SDKs for JavaScript, Laravel and Go](http
 
 ## Resources
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.5.1)
+- Package: [`ErrTap` v0.5.1](https://www.nuget.org/packages/ErrTap/0.5.1)
 - [Documentation](https://docs.errtap.com/platforms/dotnet)
 - [Troubleshooting](https://docs.errtap.com/troubleshooting)
 - [Changelog](https://www.errtap.com/changelog)
