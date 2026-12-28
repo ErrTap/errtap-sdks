@@ -47,6 +47,8 @@ Every package README has the same shape: what it reports, install, set up, check
 
 For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others came out with 0.5.0.
 
+A [Python package](./sdk-python) with Django support is ready here but not on PyPI yet. Until then, follow the [Python guide](https://docs.errtap.com/platforms/python).
+
 Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12+.
 
 For Go, commit the resolved version in your app’s `go.mod` for reproducible builds.

@@ -94,6 +94,21 @@ Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` on 28 December 2026. The 
 
 After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
 
+## Python package
+
+`errtap` for Python starts at 0.1.0 and is not on PyPI yet. The version is `__version__` in `sdk/sdk-python/errtap/__init__.py`. From a tested checkout of main:
+
+```bash
+cd sdk/sdk-python
+python -m unittest discover -s tests
+uv build
+uv publish
+```
+
+`uv publish` asks for a PyPI token. After the first release, install it in an app outside this repository and check that a test error arrives. Then change the Python and Django guides in `frontend/content/docs/platforms/python/` to use the package, and remove the "not on PyPI yet" note from `sdk/README.md`.
+
+Events carry the SDK name `errtap-python`, because the .NET package is also called ErrTap.
+
 ## CLI release
 
 Verified [`@errtap/cli@0.3.2`](https://www.npmjs.com/package/@errtap/cli/v/0.3.2) on 27 December 2026. The registry integrity matched the reviewed archive.
