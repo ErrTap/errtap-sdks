@@ -64,7 +64,7 @@ Using something else? ErrTap also has [SDKs for JavaScript, Laravel and Go](http
 
 ## Resources
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.4.0)
+- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.5.0)
 - [Documentation](https://docs.errtap.com/platforms/dotnet)
 - [Troubleshooting](https://docs.errtap.com/troubleshooting)
 - [Changelog](https://www.errtap.com/changelog)
