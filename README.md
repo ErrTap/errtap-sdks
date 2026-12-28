@@ -47,11 +47,10 @@ Every package README has the same shape: what it reports, install, set up, check
 | [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.6.1 | `composer require errtap/laravel:0.6.1` | [Laravel](https://docs.errtap.com/platforms/laravel) |
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.5.0 | `dotnet add package ErrTap --version 0.5.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 | [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.4.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` | [Go](https://docs.errtap.com/platforms/go) |
+| [`errtap` for Python](./sdk-python) | Python 3.9+, with Django | 0.1.0 | `pip install errtap==0.1.0` | [Python](https://docs.errtap.com/platforms/python) |
 | [`errtap` for Ruby](./sdk-ruby) | Ruby 3.2+, Rails 7.2+ | 0.1.0 | `gem install errtap -v 0.1.0` | [Ruby](https://docs.errtap.com/platforms/ruby) |
 
 For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others came out with 0.5.0.
-
-A [Python package](./sdk-python) with Django support is ready here but not on PyPI yet. Until then, follow the [Python guide](https://docs.errtap.com/platforms/python).
 
 Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12+.
 

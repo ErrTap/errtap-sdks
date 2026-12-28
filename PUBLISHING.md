@@ -111,7 +111,7 @@ After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the
 
 ## Python package
 
-`errtap` for Python starts at 0.1.0 and is not on PyPI yet. The version is `__version__` in `sdk/sdk-python/errtap/__init__.py`. From a tested checkout of main:
+The version of `errtap` for Python is `__version__` in `sdk/sdk-python/errtap/__init__.py`. From a tested checkout of main:
 
 ```bash
 cd sdk/sdk-python
@@ -120,7 +120,7 @@ uv build
 uv publish
 ```
 
-`uv publish` asks for a PyPI token. After the first release, install it in an app outside this repository and check that a test error arrives. Then change the Python and Django guides in `frontend/content/docs/platforms/python/` to use the package, and remove the "not on PyPI yet" note from `sdk/README.md`.
+PyPI only accepts an API token: enter `__token__` as the username and the token as the password. Then install it in an app outside this repository, check that a test error arrives, and update the version in `README.md` and `sdk/README.md`.
 
 Events carry the SDK name `errtap-python`, because the .NET package is also called ErrTap.
 
