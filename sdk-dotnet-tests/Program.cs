@@ -289,7 +289,6 @@ static async Task DiagnosticsAndSpans()
     using var client = new ErrTapClient(new ErrTapOptions
     {
         Dsn = "https://et_key@example.invalid/1",
-        ScrubSensitive = true,
         GetContext = () => new Dictionary<string, object?> { ["requestId"] = "req-id", ["user"] = new { id = 5 } },
         BeforeSend = (data, kind) => {
             data["context"]!["sdkVersion"] = "fake";
@@ -325,7 +324,7 @@ static async Task DiagnosticsAndSpans()
     Assert(outcomes.Contains("filtered") && handler.Attempts == 3, "filtered events are never sent");
     var log = JsonDocument.Parse(handler.Bodies[0]).RootElement;
     var ctx = log.GetProperty("context");
-    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.5.0", "version protected");
+    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.5.1", "version protected");
     Assert(ctx.GetProperty("apiKey").GetString() == "[redacted]", "scrubs additions by BeforeSend");
     Assert(ctx.GetProperty("authorization").GetString() == "[redacted]" && !log.TryGetProperty("user", out _), "scrubs log");
     var span = JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("context");

@@ -116,3 +116,5 @@ The plugin takes every [browser option](https://docs.errtap.com/platforms/browse
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Sensitive field masking is enabled by default in this release. Keep credentials out of free-form error and log messages.

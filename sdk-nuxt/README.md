@@ -127,3 +127,5 @@ Set `ERRTAP_DSN` and `ERRTAP_AUTH_TOKEN`, a **secret** upload token from **Proje
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Sensitive field masking is enabled by default in this release. Keep credentials out of free-form error and log messages.

@@ -55,7 +55,7 @@ export class ErrTapModule {
 export { init, captureException, captureMessage, captureFeedback, lastEventId, logger, resolveDsn };
 
 function init(options) {
-  return nodeInit(options, 'nestjs', '0.5.4');
+  return nodeInit(options, 'nestjs', '0.5.5');
 }
 export { checkIn, flush, getDeliveryStats, getTraceContext, instrumentFetch, startSpan } from '@errtap/node';
 export { addBreadcrumb, requestContext, requestMiddleware, withRequest } from '@errtap/node/request.js';

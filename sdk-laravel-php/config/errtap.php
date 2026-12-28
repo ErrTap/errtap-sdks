@@ -18,7 +18,7 @@ return [
     'trace_queries' => (bool) env('ERRTAP_TRACE_QUERIES', false),
     // Exception text can contain credentials, SQL and response bodies.
     'include_exception_messages' => env('ERRTAP_INCLUDE_EXCEPTION_MESSAGES', false),
-    'scrub_sensitive' => (bool) env('ERRTAP_SCRUB_SENSITIVE', false),
+    'scrub_sensitive' => (bool) env('ERRTAP_SCRUB_SENSITIVE', true),
     // slow queries + N+1 detection
     'db_monitor' => (bool) env('ERRTAP_DB_MONITOR', true),
     'slow_query_ms' => (float) env('ERRTAP_SLOW_QUERY_MS', 500),

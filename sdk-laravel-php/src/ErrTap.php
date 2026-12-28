@@ -17,7 +17,7 @@ class ErrTap
 {
     private static ?array $cfg = null;
 
-    public const VERSION = '0.6.1';
+    public const VERSION = '0.6.2';
     private const IDENTITY = ['sdkName' => 'errtap/laravel', 'sdkVersion' => self::VERSION];
 
     /** Read per-capture context from a request-local callback, including user and breadcrumbs. */
@@ -150,7 +150,7 @@ class ErrTap
         $payload['context'] = self::IDENTITY + $payload['context'] + $scope;
         if (!$isLog && !ExceptionCause::isValid($payload['context']['errtapCause'] ?? null)) unset($payload['context']['errtapCause']);
         try {
-            $scrub = !empty(self::$cfg['scrubSensitive']);
+            $scrub = self::$cfg['scrubSensitive'] ?? true;
             if ($scrub) $payload = self::scrubPayload($payload);
             if (!empty(self::$cfg['beforeSend'])) {
                 $payload = (self::$cfg['beforeSend'])($payload, $isLog ? 'log' : 'error');

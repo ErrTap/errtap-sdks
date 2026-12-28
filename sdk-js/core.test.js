@@ -33,7 +33,7 @@ describe('sdk core transport', () => {
       configure({ dsn: 'et_test', endpoint: 'https://example.test/ingest/error' });
       await captureException(new Error('m'.repeat(10_000)), {
         stacktrace: 's'.repeat(60_000),
-        url: 'https://example.test/?' + 'q'.repeat(3000),
+        url: 'https://example.test/' + 'q'.repeat(3000),
         context: { big: 'c'.repeat(40 * 1024) },
       });
       await logger.info('l'.repeat(10_000));

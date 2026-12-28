@@ -1,6 +1,6 @@
 {
   "name": "@errtap/react-native",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "ErrTap React Native error tracking SDK",
   "type": "module",
   "main": "index.js",

@@ -9,7 +9,7 @@
 
 Find out when your app breaks on someone else's phone. `@errtap/react-native` works with Expo and plain React Native, on iOS and Android, and has no dependencies.
 
-- Package: [`@errtap/react-native` v0.5.6](https://www.npmjs.com/package/@errtap/react-native/v/0.5.6)
+- Package: [`@errtap/react-native`](https://www.npmjs.com/package/@errtap/react-native) (source v0.5.7)
 - Docs: [docs.errtap.com/platforms/react-native](https://docs.errtap.com/platforms/react-native)
 
 ## What it reports
@@ -28,7 +28,7 @@ React Native 0.72 or later, or Expo. The source map uploader needs Node.js 18 or
 ## Install
 
 ```bash
-npm install @errtap/react-native@0.5.6
+npm install @errtap/react-native
 ```
 
 **Using Expo?** `npx @errtap/cli@latest init` installs the package and connects your project.
@@ -120,7 +120,7 @@ npx errtap-upload-sourcemaps --sourcemap index.android.bundle.map
 | `release` | none | Your app version. Needed for source maps |
 | `tags` | none | Tags on every error and log |
 | `storage` | none | Saves a crash until it can be sent |
-| `scrubSensitive` | `false` | Mask common secret fields and remove query strings from URLs |
+| `scrubSensitive` | `true` | Mask common secret fields and remove query strings from URLs |
 | `beforeSend` | none | Edit an event, or return `null` to drop it |
 | `bufferOffline` | `false` | Hold other events in memory while offline |
 
@@ -142,3 +142,5 @@ npx errtap-upload-sourcemaps --sourcemap index.android.bundle.map
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Sensitive field masking is enabled by default in this release. Keep credentials out of free-form error and log messages.

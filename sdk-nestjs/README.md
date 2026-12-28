@@ -9,7 +9,7 @@
 
 Report every unhandled error from your NestJS app by importing one module. Your responses don't change.
 
-- Package: [`@errtap/nestjs` v0.5.4](https://www.npmjs.com/package/@errtap/nestjs/v/0.5.4)
+- Package: [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) (source v0.5.5)
 - Docs: [docs.errtap.com/platforms/nestjs](https://docs.errtap.com/platforms/nestjs)
 
 ## What it reports
@@ -30,10 +30,10 @@ Report every unhandled error from your NestJS app by importing one module. Your 
 ## Install
 
 ```bash
-npm install @errtap/nestjs@0.5.4
+npm install @errtap/nestjs
 ```
 
-npm installs `@errtap/node@^0.5.4` with this release.
+npm installs `@errtap/node@^0.5.5` with this release.
 
 ## Set up
 
@@ -125,3 +125,5 @@ The package also exports `captureMessage`, `captureFeedback`, `checkIn` for cron
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Sensitive field masking is enabled by default in this release. Keep credentials out of free-form error and log messages.

@@ -80,6 +80,7 @@ function hexId(length) {
 }
 
 export function createTelemetry(options, identity, log, stringify) {
+  const mask = options.scrubSensitive !== false;
   const crumbs = [];
   const sessionId = options.sessions ? hexId(32) : undefined;
   const counters = options.deliveryStats ? {} : undefined;
@@ -127,9 +128,15 @@ export function createTelemetry(options, identity, log, stringify) {
         if (crumbs.length) payload.context.breadcrumbs = crumbs.slice();
         if (user && !payload.user) payload.user = user;
       }
-      if (options.beforeSend || options.scrubSensitive) {
+      if (options.beforeSend || mask) {
         // Detached, JSON-safe copy so a hook cannot mutate app state.
-        payload = JSON.parse(stringify(payload), options.scrubSensitive ? scrub : undefined);
+        let json = stringify(payload);
+        if (json == null) {
+          // A graph can exceed the serialization budget before the transport caps metadata.
+          json = stringify({ ...payload, tags: undefined, user: undefined, context: compact(payload.context), truncated: true });
+        }
+        if (json == null) throw new Error('Unserializable telemetry');
+        payload = JSON.parse(json, mask ? scrub : undefined);
         if (options.beforeSend) payload = options.beforeSend(payload, kind);
         if (payload?.then) Promise.resolve(payload).catch(() => {});
         if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.then) {
@@ -137,7 +144,7 @@ export function createTelemetry(options, identity, log, stringify) {
           return null;
         }
         // A filter can attach new nested metadata after the initial scrub.
-        if (options.beforeSend && options.scrubSensitive) payload = JSON.parse(stringify(payload), scrub);
+        if (options.beforeSend && mask) payload = JSON.parse(stringify(payload), scrub);
         payload = { ...payload, context: { ...payload.context, ...identity } };
       }
       payload.message = String(payload.message ?? '').slice(0, kind === 'error' ? 2000 : 8192);

@@ -9,7 +9,7 @@
 
 Find out when your Laravel app fails, where it happened and why. The package covers requests, commands and queued jobs.
 
-- Package: [`errtap/laravel` v0.6.1](https://packagist.org/packages/errtap/laravel#v0.6.1)
+- Package: [`errtap/laravel`](https://packagist.org/packages/errtap/laravel) (source v0.6.2)
 - Docs: [docs.errtap.com/platforms/laravel](https://docs.errtap.com/platforms/laravel)
 
 ## What it reports
@@ -26,7 +26,7 @@ PHP 8.1 or later with the `curl` and `mbstring` extensions.
 ## Install
 
 ```bash
-composer require errtap/laravel:0.6.1
+composer require errtap/laravel
 ```
 
 Laravel finds the package on its own.
@@ -165,3 +165,5 @@ Refresh your config and restart your workers after every update.
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+This release defaults `ERRTAP_SCRUB_SENSITIVE` to true. Common secret fields are masked before and after callbacks. Keep private data out of free-form messages.

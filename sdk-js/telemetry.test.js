@@ -43,7 +43,7 @@ for (const [sdk, folder] of [[browser, 'js-browser'], [node, 'node'], [next, 'ne
 test('scrubs a detached copy before filtering and keeps breadcrumb history bounded', async () => {
   const diagnostics = [];
   const data = { nested: { api_key: 'private' }, url: '/api?token=1' };
-  browser.init({ ...cfg, scrubSensitive: true, onDiagnostic: d => diagnostics.push(d.outcome),
+  browser.init({ ...cfg, onDiagnostic: d => diagnostics.push(d.outcome),
     beforeSend(event) {
       if (event.message === 'drop') return null;
       if (event.message === 'throw') throw Error();
@@ -182,3 +182,14 @@ test('bounds repeated large values without losing the error', async () => {
   assert.equal(calls[0].data.message, 'large graph');
   assert.equal(calls[0].data.context.branches, undefined);
 });
+
+for (const [name, sdk] of [['node', node], ['browser', browser]]) {
+  test(name + ' masks nested fields by default and honors an explicit opt-out', async () => {
+    for (const optOut of [false, true]) {
+      sdk.init({ ...cfg, ...(optOut ? { scrubSensitive: false } : {}) });
+      await sdk.captureMessage('privacy', { context: { nested: [{ password: 'marker', api_key: 'marker' }] }, url: '/order?id=marker' });
+      assert.equal(calls.at(-1).req.body.includes('marker'), optOut);
+      assert.equal(calls.at(-1).data.context.nested[0].password, optOut ? 'marker' : '[redacted]');
+    }
+  });
+}

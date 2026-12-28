@@ -1,6 +1,6 @@
 {
   "name": "@errtap/vue",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ErrTap error tracking for Vue 3",
   "type": "module",
   "main": "index.js",
@@ -11,7 +11,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@errtap/browser": "^0.6.4"
+    "@errtap/browser": "^0.6.5"
   },
   "peerDependencies": {
     "vue": ">=3.0.0"

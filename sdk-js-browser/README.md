@@ -9,7 +9,7 @@
 
 Find out when your website breaks for real visitors, and why. `@errtap/browser` works with any site or single-page app and has no dependencies.
 
-- Package: [`@errtap/browser` v0.6.4](https://www.npmjs.com/package/@errtap/browser/v/0.6.4)
+- Package: [`@errtap/browser`](https://www.npmjs.com/package/@errtap/browser) (source v0.6.5)
 - Docs: [docs.errtap.com/platforms/browser](https://docs.errtap.com/platforms/browser)
 
 Using Next.js? Install [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) instead. It includes this package.
@@ -28,7 +28,7 @@ A modern browser with `fetch`, and a bundler or a page that loads ES modules. Ty
 ## Install
 
 ```bash
-npm install @errtap/browser@0.6.4
+npm install @errtap/browser
 ```
 
 **Using Vite?** `npx @errtap/cli@latest init` installs the package, connects your project and can set up source maps.
@@ -109,7 +109,7 @@ Feedback is linked to the last error on the page. For an earlier error, save `la
 | `tags` | none | Tags on every error and log |
 | `vitals` | `true` | Measure page speed. Each page load counts as one event |
 | `vitalsSampleRate` | `1` | Share of page loads to measure, from 0 to 1 |
-| `scrubSensitive` | `false` | Mask common secret fields and remove query strings from URLs |
+| `scrubSensitive` | `true` | Mask common secret fields and remove query strings from URLs |
 | `beforeSend` | none | Edit an event, or return `null` to drop it |
 | `bufferOffline` | `false` | Hold events in memory while offline |
 
@@ -119,7 +119,7 @@ Feedback is linked to the last error on the page. For an earlier error, save `la
 
 - The SDK never throws into your app.
 - The same error is sent once a minute, and a page sends at most 60 errors and 60 logs a minute.
-- Error reports include the full page URL. Turn on `scrubSensitive` if yours contain private data.
+- Page URLs omit the query string and fragment by default.
 - If you use a Content Security Policy, allow `https://api.errtap.com` in `connect-src`.
 
 ## Learn more
@@ -139,3 +139,5 @@ Feedback is linked to the last error on the page. For an earlier error, save `la
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Sensitive field masking is enabled by default in this release. Keep credentials out of free-form error and log messages.

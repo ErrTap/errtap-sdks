@@ -15,7 +15,7 @@ public sealed class ErrTapOptions
     public string? Endpoint { get; set; }
 
     public bool TraceHttp { get; set; }
-    public bool ScrubSensitive { get; set; }
+    public bool ScrubSensitive { get; set; } = true;
     public Func<IDictionary<string, object?>>? GetContext { get; set; }
     public Func<System.Text.Json.Nodes.JsonObject, string, bool>? BeforeSend { get; set; }
     public Action<string, int?>? OnDiagnostic { get; set; }

@@ -56,7 +56,7 @@ class ErrTapServiceProvider extends ServiceProvider
             'sourcePrefix' => config('errtap.source_prefix'),
             'retryAfterMaxSeconds' => (int) config('errtap.retry_after_max_seconds', 3600),
             'traceQueries' => (bool) config('errtap.trace_queries', false),
-            'scrubSensitive' => (bool) config('errtap.scrub_sensitive', false),
+            'scrubSensitive' => (bool) config('errtap.scrub_sensitive', true),
             'getContext' => static function () {
                 if (app()->runningInConsole()) return [];
                 $request = request();

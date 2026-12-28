@@ -48,7 +48,7 @@ ErrTap::info('log', ['blob' => str_repeat('c', 40000)]);
 [$log] = sent();
 check($log['context'] === ['sdkName' => 'errtap/laravel', 'sdkVersion' => ErrTap::VERSION, 'php' => PHP_VERSION, 'sdk' => 'laravel'], 'log context over 32KB falls back to markers');
 
-ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'traceQueries' => true, 'scrubSensitive' => true]);
+ErrTap::init(['dsn' => 'https://et_key@example.test/1', 'traceQueries' => true]);
 ErrTap::getContextUsing(fn () => ['user' => ['id' => 41]] + ErrTap::requestContext('req-42', '00-' . str_repeat('a', 32) . '-' . str_repeat('b', 16) . '-01'));
 ErrTap::captureMessage('test', ['context' => ['password' => 'private', 'sdkVersion' => 'fake'], 'url' => '/path?secret=1']);
 ErrTap::recordQuery('SELECT 1', 10.5);
@@ -105,7 +105,7 @@ ErrTap::beforeSend(static function (array $event): array {
 });
 ErrTap::info('scrubbing off');
 [$event] = sent();
-check($event['context']['token'] === 'opt-in-test', 'scrubbing remains opt-in');
+check($event['context']['token'] === 'opt-in-test', 'explicit opt-out is respected');
 function checkoutFailure(string $private): Throwable
 {
     return new RuntimeException('failed');

@@ -9,7 +9,7 @@
 
 Find out when your server, worker or script fails, and why. `@errtap/node` works with Express and any other Node.js process, and has no dependencies.
 
-- Package: [`@errtap/node` v0.5.4](https://www.npmjs.com/package/@errtap/node/v/0.5.4)
+- Package: [`@errtap/node`](https://www.npmjs.com/package/@errtap/node) (source v0.5.5)
 - Docs: [docs.errtap.com/platforms/nodejs](https://docs.errtap.com/platforms/nodejs)
 
 Using a framework? [`@errtap/nestjs`](https://www.npmjs.com/package/@errtap/nestjs) and [`@errtap/next`](https://www.npmjs.com/package/@errtap/next) include this package.
@@ -28,7 +28,7 @@ Node.js 18 or later. The package is an ES module. To load it with `require()`, y
 ## Install
 
 ```bash
-npm install @errtap/node@0.5.4
+npm install @errtap/node
 ```
 
 Or run `npx @errtap/cli@latest init`, which installs the package and connects your project.
@@ -142,7 +142,7 @@ try {
 | `tags` | none | Tags on every error and log |
 | `exitOnFatal` | `true` | Exit with code 1 after reporting a crash, as Node.js does on its own |
 | `getContext` | none | Add request details to every event |
-| `scrubSensitive` | `false` | Mask common secret fields and remove query strings from URLs |
+| `scrubSensitive` | `true` | Mask common secret fields and remove query strings from URLs |
 | `beforeSend` | none | Edit an event, or return `null` to drop it |
 | `bufferOffline` | `false` | Hold events in memory while ErrTap can't be reached |
 
@@ -169,3 +169,5 @@ Send the same `release` that you deploy. If you bundle or compile your server co
 ## License
 
 [MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+
+Sensitive field masking is enabled by default in this release. Keep credentials out of free-form error and log messages.

@@ -157,3 +157,7 @@ For security reports, email [security@errtap.com](mailto:security@errtap.com) pr
 ## License
 
 [MIT](./LICENSE) © ErrTap
+
+### Telemetry privacy
+
+The JavaScript, Laravel and .NET SDKs in this source tree mask common sensitive fields by default, including nested metadata added by callbacks. Older releases may require explicit configuration. Never put credentials in free-form messages. See the [privacy guide](https://docs.errtap.com/guides/protect-data).

@@ -1,6 +1,6 @@
 {
   "name": "@errtap/fastify",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ErrTap error tracking plugin for Fastify",
   "type": "module",
   "main": "index.js",
@@ -14,7 +14,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@errtap/node": "^0.5.4"
+    "@errtap/node": "^0.5.5"
   },
   "peerDependencies": {
     "fastify": ">=4.10.0"
