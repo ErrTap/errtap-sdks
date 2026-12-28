@@ -20,7 +20,7 @@ The package needs .NET 8 or later and the ASP.NET Core runtime. It has no other 
 ## Install
 
 ```bash
-dotnet add package ErrTap
+dotnet add package ErrTap --version 0.4.0
 ```
 
 Then add two lines to `Program.cs`:
@@ -55,7 +55,7 @@ Using something else? ErrTap also has [SDKs for JavaScript, Laravel and Go](http
 
 ## Resources
 
-- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.4.0)
+- Package: [`ErrTap` v0.4.0](https://www.nuget.org/packages/ErrTap/0.4.0)
 - [Documentation](https://docs.errtap.com/platforms/dotnet)
 - [Troubleshooting](https://docs.errtap.com/troubleshooting)
 - [Changelog](https://www.errtap.com/changelog)

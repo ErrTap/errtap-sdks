@@ -18,7 +18,7 @@ Go 1.22 or later. The SDK uses only the standard library.
 ## Install
 
 ```bash
-go get github.com/ErrTap/errtap-sdks/sdk-go
+go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0
 ```
 
 The import path ends in `sdk-go`, and the package is called `errtap`.
@@ -62,7 +62,7 @@ The documentation explains each part in more detail:
 
 ## Resources
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.4.0)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go` v0.4.0](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0)
 - [Documentation](https://docs.errtap.com/platforms/go)
 - [Troubleshooting](https://docs.errtap.com/troubleshooting)
 - [Bug reports and feature requests](https://github.com/ErrTap/errtap-sdks/issues)

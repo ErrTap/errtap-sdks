@@ -1,5 +1,12 @@
 # ErrTap SDK release runbook
 
+## Releases verified on 28 December 2026
+
+| Package | Previous | Published | Changes |
+|---|---|---|---|
+| github.com/ErrTap/errtap-sdks/sdk-go | 0.3.1 | 0.4.0 | Add request spans, nested spans and trace propagation. Shorter README and runnable examples |
+| ErrTap (.NET) | 0.3.3 | 0.4.0 | Report crashes, unobserved tasks and `ILogger` errors, and add the signed-in user's ID. A minor version because upgraded apps report more by default |
+
 ## Releases verified on 27 December 2026
 
 | Package | Previous | Published | Changes |
@@ -81,7 +88,7 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## Go module
 
-Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1` on 27 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
+Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` on 28 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
 
 After CI and mirror sync, compare `git subtree split --prefix=sdk HEAD` with the public mirror commit. Tag that tested mirror commit as `sdk-go/vX.Y.Z`. Never move an existing release tag. In a fresh module, run `go get github.com/ErrTap/errtap-sdks/sdk-go@vX.Y.Z` with the public Go proxy and checksum database. Check the downloaded source and compile the dashboard example before advancing the published catalog.
 
