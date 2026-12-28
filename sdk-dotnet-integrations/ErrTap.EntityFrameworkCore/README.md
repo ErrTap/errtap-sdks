@@ -22,4 +22,4 @@ It records commands that take 100 ms or longer, and all failed ones. To change t
 
 Timings are named after the command and table, such as `SELECT Orders`. This package never sends SQL or parameters.
 
-[Documentation](https://docs.errtap.com/platforms/dotnet-packages#entity-framework-core) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
+[Documentation](https://docs.errtap.com/platforms/dotnet/entity-framework-core) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)

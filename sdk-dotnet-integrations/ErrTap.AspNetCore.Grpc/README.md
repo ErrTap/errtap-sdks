@@ -18,4 +18,4 @@ builder.Services.AddGrpc(o => o.AddErrTap());
 
 It reports exceptions, and an `RpcException` with the status `Unknown`, `Internal` or `DataLoss`. Other statuses, such as `NotFound`, are treated as answers.
 
-[Documentation](https://docs.errtap.com/platforms/dotnet-packages#grpc) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
+[Documentation](https://docs.errtap.com/platforms/dotnet/grpc) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)

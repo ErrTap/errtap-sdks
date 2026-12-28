@@ -54,7 +54,7 @@ Start with one of these examples:
 The documentation explains each part in more detail:
 
 - [Check that it works](https://docs.errtap.com/platforms/go#verify-the-connection)
-- [`net/http` and other routers](https://docs.errtap.com/platforms/go#http-services)
+- [`net/http`, Gin, Echo, Chi, Fiber and gRPC](https://docs.errtap.com/platforms/go#http-services)
 - [Tracing](https://docs.errtap.com/platforms/go#tracing)
 - [Error locations and GitHub links](https://docs.errtap.com/platforms/go#reading-an-error-location)
 - [Error causes](https://docs.errtap.com/platforms/go#why-this-happened)

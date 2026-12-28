@@ -29,4 +29,4 @@ This covers `ILogger` and the static `Log` class.
 
 `appsettings.json` works too: add `ErrTap.Serilog` to `Using` and `ErrTap` to `WriteTo`.
 
-[Documentation](https://docs.errtap.com/platforms/dotnet-packages#serilog) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
+[Documentation](https://docs.errtap.com/platforms/dotnet/serilog) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)

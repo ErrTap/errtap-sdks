@@ -10,7 +10,7 @@
     <PackageId>$(MSBuildProjectName)</PackageId>
     <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../sdk-dotnet/ErrTap.csproj')), '&lt;Version&gt;([0-9.]+)&lt;/Version&gt;').Groups[1].Value)</Version>
     <Authors>ErrTap</Authors>
-    <PackageProjectUrl>https://docs.errtap.com/platforms/dotnet-packages</PackageProjectUrl>
+    <PackageProjectUrl>https://docs.errtap.com/platforms/dotnet</PackageProjectUrl>
     <PackageIcon>errtap.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

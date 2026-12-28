@@ -25,4 +25,4 @@ builder.Services.AddQuartz(q =>
 
 Leave out the dictionary if you only want errors. For a job in a group, use `group.name`. The job data map isn't sent.
 
-[Documentation](https://docs.errtap.com/platforms/dotnet-packages#quartz) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
+[Documentation](https://docs.errtap.com/platforms/dotnet/quartz) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)

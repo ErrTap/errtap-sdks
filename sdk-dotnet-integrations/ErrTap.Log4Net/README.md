@@ -24,4 +24,4 @@ Start ErrTap first, with `AddErrTap` or `ErrTap.Init`. The [.NET guide](https://
 | `minimumIssueLevel` | `ERROR` | Events from this level up create issues |
 | `minimumLogLevel` | `OFF` | Events from this level up also go to Logs. Each one uses your log quota |
 
-[Documentation](https://docs.errtap.com/platforms/dotnet-packages#log4net) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
+[Documentation](https://docs.errtap.com/platforms/dotnet/log4net) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)

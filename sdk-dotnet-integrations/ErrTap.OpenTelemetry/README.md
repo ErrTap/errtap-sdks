@@ -24,4 +24,4 @@ Each span uses a log event, and spans share the limit of 300 logs per minute for
 
 Spans use route templates and operation names. URLs, query strings and SQL aren't sent.
 
-[Documentation](https://docs.errtap.com/platforms/dotnet-packages#opentelemetry) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
+[Documentation](https://docs.errtap.com/platforms/dotnet/opentelemetry) · [Demo app](https://github.com/ErrTap/errtap-sdks/tree/main/sdk-dotnet-demo) · [Report a bug](https://github.com/ErrTap/errtap-sdks/issues)
