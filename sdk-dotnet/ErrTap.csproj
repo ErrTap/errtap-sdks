@@ -7,12 +7,14 @@
     <RootNamespace>ErrTap</RootNamespace>
     <AssemblyName>ErrTap</AssemblyName>
     <PackageId>ErrTap</PackageId>
-    <Version>0.3.3</Version>
+    <Version>0.4.0</Version>
     <Authors>ErrTap</Authors>
-    <Description>ErrTap error tracking for ASP.NET Core — reports unhandled exceptions to your ErrTap project.</Description>
+    <Description>Official SDK for ErrTap - Error tracking, logs and cron monitoring for ASP.NET Core, workers and console apps.</Description>
+    <PackageProjectUrl>https://www.errtap.com</PackageProjectUrl>
+    <PackageIcon>errtap.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>errtap;error-tracking;aspnetcore;observability</PackageTags>
+    <PackageTags>ErrTap;Error-Tracking;Error-Reporting;Exception-Handling;Logging;AspNetCore</PackageTags>
     <RepositoryUrl>https://github.com/ErrTap/errtap-sdks</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -20,6 +22,8 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="ErrTap.TransportTests" />
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../assets/errtap.png" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

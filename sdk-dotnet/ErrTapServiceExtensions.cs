@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace ErrTap;
 
@@ -14,7 +15,7 @@ internal sealed class ErrTapLifetime(ErrTapClient client) : IHostedService
 
 public static class ErrTapServiceExtensions
 {
-    /// <summary>Register ErrTap as a singleton and wire the static facade.</summary>
+    /// <summary>Register ErrTap as a singleton, wire the static facade and report <c>ILogger</c> errors.</summary>
     public static IServiceCollection AddErrTap(this IServiceCollection services, Action<ErrTapOptions> configure)
     {
         var options = new ErrTapOptions();
@@ -25,10 +26,11 @@ public static class ErrTapServiceExtensions
         services.AddSingleton<ErrTapClient>(_ => client);
         services.AddHostedService<ErrTapLifetime>();
         services.AddSingleton(options);
+        services.AddSingleton<ILoggerProvider>(new ErrTapLoggerProvider(client, options.MinimumLogLevel));
         return services;
     }
 
-    /// <summary>Report unhandled exceptions. Place early in the pipeline (after exception handlers if you use them).</summary>
+    /// <summary>Report unhandled exceptions and add request details to everything reported meanwhile. Place early in the pipeline.</summary>
     public static IApplicationBuilder UseErrTap(this IApplicationBuilder app) =>
         app.UseMiddleware<ErrTapMiddleware>();
 }

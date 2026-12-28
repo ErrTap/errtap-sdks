@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Runtime.CompilerServices;
 
 namespace ErrTap;
 
@@ -38,6 +39,7 @@ public sealed class ErrTapClient : IDisposable
 
     private readonly ErrTapOptions _options;
     internal bool TraceHttp => _options.TraceHttp;
+    internal bool CaptureUnhandled => _options.CaptureUnhandled;
     private static readonly string SdkVersion = typeof(ErrTapClient).Assembly.GetName().Version!.ToString(3);
     [ThreadStatic] private static bool _reporting;
     [ThreadStatic] private static bool _preparing;
@@ -102,6 +104,19 @@ public sealed class ErrTapClient : IDisposable
             }
         }
         catch { /* user hook: missing context must not cost the error report */ }
+        if (ErrTapRequest.Current is { } request)
+        {
+            try
+            {
+                context["requestId"] ??= request.Id;
+                if (!log)
+                {
+                    data["url"] ??= request.Path;
+                    if (_options.SendUserId && data["user"] == null && request.UserId is { } id) data["user"] = new JsonObject { ["id"] = id };
+                }
+            }
+            catch { /* the request ended meanwhile */ }
+        }
         if (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity)
         {
             context["traceId"] ??= activity.TraceId.ToString();
@@ -170,6 +185,7 @@ public sealed class ErrTapClient : IDisposable
     // When the host is failing, every request throws. Past this many unfinished sends,
     // drop new telemetry rather than pile up connections in the struggling host.
     private const int MaxInFlight = 100;
+    private static readonly TimeSpan FatalFlush = TimeSpan.FromSeconds(2);
 
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
@@ -216,9 +232,55 @@ public sealed class ErrTapClient : IDisposable
         }
     }
 
-    public void CaptureException(Exception exception, IDictionary<string, object?>? extra = null)
+    // One failure is often seen several times: captured by the app, logged by the framework,
+    // then caught by the middleware. The first report wins.
+    // ponytail: a time window rather than once ever, because a cached exception (a faulted
+    // Lazy<Task>, a static instance) is thrown again by later, separate failures.
+    private const long RepeatWindowMs = 30_000;
+    private readonly ConditionalWeakTable<Exception, StrongBox<long>> _seen = new();
+
+    private bool Seen(Exception exception)
+    {
+        var last = _seen.GetValue(exception, _ => new StrongBox<long>(long.MinValue));
+        var now = Environment.TickCount64;
+        var previous = Volatile.Read(ref last.Value);
+        return (previous != long.MinValue && now - previous < RepeatWindowMs)
+            || Interlocked.CompareExchange(ref last.Value, now, previous) != previous;
+    }
+
+    /// <summary>Treat the exception as already reported.</summary>
+    internal void Ignore(Exception exception) => Seen(exception);
+
+    public void CaptureException(Exception exception, IDictionary<string, object?>? extra = null) =>
+        CaptureException(exception, extra, fatal: false);
+
+    /// <summary>Report the exception that is ending the process, and give it a moment to leave.</summary>
+    internal void CaptureFatal(Exception exception)
+    {
+        CaptureException(exception, Unhandled("AppDomain.UnhandledException", "fatal"), fatal: true);
+        // Also covers an earlier report of the same exception that is still being sent.
+        FlushAsync().Wait(FatalFlush);
+    }
+
+    /// <summary>A task failed and nobody awaited it. The process carries on.</summary>
+    internal void CaptureUnobserved(AggregateException exception)
+    {
+        var inner = exception.Flatten().InnerExceptions;
+        // .NET's own HTTP/3 client leaves these behind: github.com/dotnet/runtime/issues/80111
+        if (inner.All(e => e.GetType().FullName == "System.Net.Quic.QuicException")) return;
+        CaptureException(inner.Count == 1 ? inner[0] : exception, Unhandled("TaskScheduler.UnobservedTaskException", "error"));
+    }
+
+    private static Dictionary<string, object?> Unhandled(string mechanism, string level) => new()
+    {
+        ["level"] = level,
+        ["tags"] = new Dictionary<string, object?> { ["handled"] = "no", ["mechanism"] = mechanism },
+    };
+
+    private void CaptureException(Exception exception, IDictionary<string, object?>? extra, bool fatal)
     {
         if (!Enabled) return;
+        if (Seen(exception)) { Diagnostic("duplicate"); return; }
         var type = exception.GetType().Name;
         string message;
         string trace;
@@ -232,7 +294,7 @@ public sealed class ErrTapClient : IDisposable
             ["stacktrace"] = Truncate(trace, 50000),
         };
         Merge(payload, extra);
-        SendError(payload);
+        SendError(payload, fatal);
     }
 
     public void CaptureMessage(string message, IDictionary<string, object?>? extra = null)
@@ -271,7 +333,7 @@ public sealed class ErrTapClient : IDisposable
     public void Warning(string message, IDictionary<string, object?>? data = null) => Log("warning", message, data);
     public void Error(string message, IDictionary<string, object?>? data = null) => Log("error", message, data);
 
-    private void SendError(Dictionary<string, object?> payload)
+    private void SendError(Dictionary<string, object?> payload, bool fatal = false)
     {
         if (_endpoint is null) return;
         var markers = new Dictionary<string, object?>
@@ -290,14 +352,14 @@ public sealed class ErrTapClient : IDisposable
         payload["context"] = FitBag(context) ?? markers;
         if (payload.TryGetValue("user", out var user)) payload["user"] = FitBag(user);
 
-        PostJson(_endpoint!, payload);
+        PostJson(_endpoint!, payload, fatal);
     }
 
-    private void PostJson(string url, object payload)
+    private void PostJson(string url, object payload, bool fatal = false)
     {
         if (_preparing || _reporting) return;
         if (_pausedUntilTicks.TryGetValue(url, out var until) && DateTime.UtcNow.Ticks < until) { Diagnostic("paused"); return; }
-        if (_inFlight.GetValueOrDefault(url) >= MaxInFlight) { Diagnostic("busy"); return; }
+        if (!fatal && _inFlight.GetValueOrDefault(url) >= MaxInFlight) { Diagnostic("busy"); return; }
         string body;
         try
         {
@@ -317,7 +379,7 @@ public sealed class ErrTapClient : IDisposable
         }
 
         var id = Interlocked.Increment(ref _nextPendingId);
-        if (_inFlight.AddOrUpdate(url, 1, (_, n) => n + 1) > MaxInFlight)
+        if (_inFlight.AddOrUpdate(url, 1, (_, n) => n + 1) > MaxInFlight && !fatal)
         {
             _inFlight.AddOrUpdate(url, 0, (_, n) => n - 1);
             Diagnostic("busy");
@@ -474,8 +536,24 @@ public static class ErrTap
 {
     private static ErrTapClient? _client;
 
-    public static void Init(ErrTapOptions options) =>
-        _client = new ErrTapClient(options);
+    // Registered once, for whichever client is current, so repeated setup never reports twice.
+    static ErrTap()
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (_client is not { CaptureUnhandled: true } client || e.ExceptionObject is not Exception exception) return;
+            try { client.CaptureFatal(exception); }
+            catch { /* the process is already ending with its own error */ }
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            if (_client is not { CaptureUnhandled: true } client) return;
+            try { client.CaptureUnobserved(e.Exception); }
+            catch { /* never throw on the finalizer thread */ }
+        };
+    }
+
+    public static void Init(ErrTapOptions options) => UseClient(new ErrTapClient(options));
 
     /// <summary>Use an existing client instance (preferred with DI via <c>AddErrTap</c>).</summary>
     public static void UseClient(ErrTapClient client) => _client = client;

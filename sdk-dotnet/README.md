@@ -1,150 +1,63 @@
-![ErrTap](https://raw.githubusercontent.com/ErrTap/errtap-sdks/main/assets/errtap.png)
+_Software breaks, usually while you're looking at something else. ErrTap tells you what failed, where and in which release, so you can fix it before your users report it._
 
-# ErrTap for .NET
+# ErrTap SDK for .NET
 
-[![NuGet version](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap)
+[![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap)
+[![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
 
-Find out when your ASP.NET Core app, worker or console app fails, and why. The package needs nothing beyond ASP.NET Core.
+One package covers modern .NET. Find your type of app:
 
-- Package: [`ErrTap` v0.3.3](https://www.nuget.org/packages/ErrTap/0.3.3)
-- Docs: [docs.errtap.com/platforms/dotnet](https://docs.errtap.com/platforms/dotnet)
+| Your app | Package | Documentation |
+| --- | :---: | :---: |
+| **ASP.NET Core** | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#set-it-up) |
+| **Workers and console apps** | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#console-apps-and-workers) |
+| **Cron jobs** | [![NuGet](https://img.shields.io/nuget/v/ErrTap.svg)](https://www.nuget.org/packages/ErrTap) | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#cron-runs) |
+| **ASP.NET on .NET Framework** | No package, use a snippet | [![Documentation](https://img.shields.io/badge/documentation-errtap.com-green.svg)](https://docs.errtap.com/platforms/dotnet#classic-aspnet-framework) |
 
-## What it reports
-
-- Exceptions that escape your request pipeline
-- Exceptions, messages and logs you send yourself
-- Scheduled jobs that fail or never run
-- How long each request takes, if you turn it on
-
-## Requirements
-
-.NET 8 or later. On the older .NET Framework, [use this snippet](https://docs.errtap.com/platforms/dotnet#classic-aspnet-framework).
+The package needs .NET 8 or later and the ASP.NET Core runtime. It has no other dependencies.
 
 ## Install
 
 ```bash
-dotnet add package ErrTap --version 0.3.3
+dotnet add package ErrTap
 ```
 
-## Set up
-
-[Sign in to ErrTap](https://app.errtap.com/login), open your project and copy the DSN from **Project settings → Client keys**. New to ErrTap? [Create an account](https://app.errtap.com/signup) first.
-
-**1. Add your DSN** to `appsettings.json`, or set `ErrTap__Dsn` in the environment:
-
-```json
-{
-  "ErrTap": {
-    "Dsn": "https://et_<key>@api.errtap.com/<project>"
-  }
-}
-```
-
-**2. Add ErrTap to your app:**
+Then add two lines to `Program.cs`:
 
 ```csharp
-// Program.cs
 using ErrTap;
 
 var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddErrTap(o =>
-{
-    o.Dsn = builder.Configuration["ErrTap:Dsn"] ?? "";
-    o.Environment = builder.Environment.EnvironmentName;
-    o.Release = builder.Configuration["ErrTap:Release"]; // your version or commit SHA
-});
+builder.Services.AddErrTap(o => o.Dsn = builder.Configuration["ErrTap:Dsn"] ?? "");
 
 var app = builder.Build();
-
-app.UseExceptionHandler("/error"); // if you use one, put it first
 app.UseErrTap();
-
 app.Run();
 ```
 
-`UseErrTap` reports the exception and throws it again, so your error pages work as before. Put it *after* `UseExceptionHandler` or the developer exception page. Otherwise they handle the exception before ErrTap sees it.
+To get your DSN, [sign in to ErrTap](https://app.errtap.com/login), open your project and go to **Project settings → Client keys**.
 
-## Check that it works
+ErrTap now reports unhandled exceptions, crashes and anything you log with `LogError` or `LogCritical`. Errors during a request include its path and request ID, and the signed-in user's ID. Set `SendUserId` to `false` to leave the user out. ErrTap doesn't collect query strings, headers or request bodies.
 
-Add this line before `app.Run()`, open `/errtap-test` and look under **Issues**.
+## Documentation
 
-```csharp
-app.MapGet("/errtap-test", () => { throw new Exception("Testing ErrTap"); });
-```
+Click a badge in the table above for the guide to your type of app. These cover the rest:
 
-## Capturing errors
-
-Inject `ErrTapClient`, or use the static class:
-
-```csharp
-try
-{
-    await payments.ChargeAsync(order);
-}
-catch (Exception ex)
-{
-    ErrTap.ErrTap.CaptureException(ex, new Dictionary<string, object?>
-    {
-        ["tags"] = new Dictionary<string, object?> { ["flow"] = "checkout" },
-        ["context"] = new Dictionary<string, object?> { ["orderId"] = order.Id },
-    });
-    throw;
-}
-
-ErrTap.ErrTap.Info("Checkout started", new Dictionary<string, object?> { ["orderId"] = order.Id });
-```
-
-The class and its namespace have the same name, so write `ErrTap.ErrTap`. A single `ErrTap.CaptureException` won't compile.
-
-## Console apps and workers
-
-Start the client yourself, and wait for events to be sent before the process exits:
-
-```csharp
-ErrTap.ErrTap.Init(new ErrTapOptions
-{
-    Dsn = Environment.GetEnvironmentVariable("ERRTAP_DSN") ?? "",
-});
-
-// your work
-
-await ErrTap.ErrTap.FlushAsync();
-```
-
-Apps that use `AddErrTap` do this on a normal shutdown.
-
-## Options
-
-| Option | Default | What it does |
-| --- | --- | --- |
-| `Dsn` | required | Where to send events. A missing or invalid DSN turns the SDK off |
-| `Environment` | `production` | The environment on every event |
-| `Release` | none | Your version or commit SHA |
-| `Tags` | none | Tags on every error and log |
-| `TraceHttp` | `false` | Time every request. Each one sends a log |
-| `ScrubSensitive` | `false` | Mask common secret fields |
-| `BeforeSend` | none | Edit an event, or return `false` to drop it |
-| `GetContext` | none | Add details to every event |
-| `OnDiagnostic` | none | See what happened to each event |
-| `Endpoint` | from the DSN | Send errors to another address |
-
-Reports from `UseErrTap` include the request path, method and request ID. They leave out the query string, headers and body.
-
-## Learn more
-
-- [Watch scheduled jobs](https://docs.errtap.com/platforms/dotnet#cron-runs)
+- [Check that it works](https://docs.errtap.com/platforms/dotnet#check-that-it-works)
+- [Report errors and logs yourself](https://docs.errtap.com/platforms/dotnet#report-errors-and-logs-yourself)
+- [All options](https://docs.errtap.com/platforms/dotnet#options)
 - [Add context to errors](https://docs.errtap.com/guides/add-context#net)
 - [Time operations](https://docs.errtap.com/guides/time-operations)
 - [Protect sensitive data](https://docs.errtap.com/guides/protect-data)
 
-## Get help
+Using something else? ErrTap also has [SDKs for JavaScript, Laravel and Go](https://github.com/ErrTap/errtap-sdks).
 
-- [Troubleshooting](https://docs.errtap.com/troubleshooting): nothing arrives, unreadable stack traces, `401` and `429`
-- [Report a bug or request a feature](https://github.com/ErrTap/errtap-sdks/issues). Include the SDK version and a small example, without your keys.
-- Security problem? Email [security@errtap.com](mailto:security@errtap.com) privately.
+## Resources
 
-## License
-
-[MIT](https://github.com/ErrTap/errtap-sdks/blob/main/LICENSE)
+- Package: [`ErrTap`](https://www.nuget.org/packages/ErrTap) (source v0.4.0)
+- [Documentation](https://docs.errtap.com/platforms/dotnet)
+- [Troubleshooting](https://docs.errtap.com/troubleshooting)
+- [Changelog](https://www.errtap.com/changelog)
+- [Bug reports and feature requests](https://github.com/ErrTap/errtap-sdks/issues)
+- Security problems: email [security@errtap.com](mailto:security@errtap.com) privately

@@ -1,12 +1,13 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Http;
 
 namespace ErrTap;
 
 /// <summary>
-/// Catches unhandled exceptions, reports them to ErrTap, then rethrows so ASP.NET Core
-/// can continue its normal error pipeline.
+/// Reports exceptions that escape the pipeline, then rethrows them so ASP.NET Core can continue
+/// its normal error handling. Also reports the ones an inner exception handler answered with a 5xx.
 /// </summary>
 public sealed class ErrTapMiddleware
 {
@@ -24,33 +25,24 @@ public sealed class ErrTapMiddleware
         var start = Stopwatch.GetTimestamp();
         var failed = false;
         var disconnected = false;
+        var request = ErrTapRequest.Begin(context);
         try
         {
             await _next(context).ConfigureAwait(false);
+            if (context.Response.StatusCode >= 500 &&
+                context.Features.Get<IExceptionHandlerFeature>()?.Error is { } handled && !request.Disconnected(handled))
+                Report(context, handled, context.Response.StatusCode);
         }
-        catch (Exception ex) when (context.RequestAborted.IsCancellationRequested &&
-            ex is OperationCanceledException or IOException)
+        catch (Exception ex) when (request.Disconnected(ex))
         {
             disconnected = true;
+            _client.Ignore(ex); // the server may still log it
             throw;
         }
         catch (Exception ex)
         {
             failed = true;
-            try
-            {
-                _client.CaptureException(ex, new Dictionary<string, object?>
-                {
-                    ["url"] = context.Request.Path.ToString(),
-                    ["context"] = new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier },
-                    ["tags"] = new Dictionary<string, object?>
-                    {
-                        ["method"] = context.Request.Method,
-                        ["status"] = 500,
-                    },
-                });
-            }
-            catch { /* Reporting must never replace the application's exception. */ }
+            Report(context, ex, 500);
             throw;
         }
         finally
@@ -66,6 +58,26 @@ public sealed class ErrTapMiddleware
                 }
             }
             catch { /* Reporting must never replace the application's exception. */ }
+            request.End();
         }
+    }
+
+    // The request's path, ID and user are added by the client.
+    private void Report(HttpContext context, Exception exception, int status)
+    {
+        try
+        {
+            _client.CaptureException(exception, new Dictionary<string, object?>
+            {
+                ["tags"] = new Dictionary<string, object?>
+                {
+                    ["method"] = context.Request.Method,
+                    ["status"] = status,
+                    ["handled"] = "no",
+                    ["mechanism"] = "aspnetcore",
+                },
+            });
+        }
+        catch { /* Reporting must never replace the application's exception. */ }
     }
 }

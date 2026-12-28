@@ -5,6 +5,12 @@ using System.Net;
 using System.Text.Json;
 using ErrTap;
 
+if (args is ["child", var scenario, var dsn])
+{
+    await HostTests.Child(scenario, dsn);
+    return;
+}
+
 await RetriesTransientResponsesAndFlushes();
 await DoesNotRetryClientErrors();
 await SerializationFailuresStayInsideTheSdk();
@@ -18,6 +24,8 @@ await DiagnosticsAndSpans();
 await PreservesOriginalException();
 await HandlesTelemetryEdgeCases();
 await DrainsOnDisposal();
+await SuppressesRepeatsAndStillSendsACrash();
+await HostTests.Run();
 
 static async Task HandlesTelemetryEdgeCases()
 {
@@ -317,7 +325,7 @@ static async Task DiagnosticsAndSpans()
     Assert(outcomes.Contains("filtered") && handler.Attempts == 3, "filtered events are never sent");
     var log = JsonDocument.Parse(handler.Bodies[0]).RootElement;
     var ctx = log.GetProperty("context");
-    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.3.3", "version protected");
+    Assert(ctx.GetProperty("sdkVersion").GetString() == "0.4.0", "version protected");
     Assert(ctx.GetProperty("apiKey").GetString() == "[redacted]", "scrubs additions by BeforeSend");
     Assert(ctx.GetProperty("authorization").GetString() == "[redacted]" && !log.TryGetProperty("user", out _), "scrubs log");
     var span = JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("context");
@@ -327,6 +335,32 @@ static async Task DiagnosticsAndSpans()
     Assert(error.GetProperty("user").GetProperty("id").GetInt32() == 5, "error user");
     Assert(await client.CheckInAsync("https://example.invalid/ingest/heartbeat/test", "start", "run1"), "heartbeat sent");
     Assert(handler.Authorization == null, "heartbeat uses URL token alone");
+}
+
+static async Task SuppressesRepeatsAndStillSendsACrash()
+{
+    var release = new TaskCompletionSource();
+    var handler = new GatedHandler(release.Task);
+    using var http = new HttpClient(handler);
+    using var client = NewClient(http);
+    try
+    {
+        var same = new InvalidOperationException("same");
+        client.CaptureException(same);
+        client.CaptureException(same);
+        Assert(handler.Started == 1, "one exception object is one report");
+        client.CaptureException(new InvalidOperationException("same"));
+        Assert(handler.Started == 2, "an equal but separate failure is still reported");
+        for (var i = 0; i < 200; i++) client.CaptureMessage("storm");
+        var crash = Task.Run(() => client.CaptureFatal(new Exception("crash")));
+        await crash; // gives up after two seconds even though nothing can be delivered
+        Assert(handler.Started == 101, $"a crash is sent even when the queue is full (started {handler.Started})");
+    }
+    finally
+    {
+        release.SetResult(); // disposal waits for these sends, so a failed assertion would hang
+    }
+    await client.FlushAsync();
 }
 
 static ErrTapClient NewClient(HttpClient http) => new(

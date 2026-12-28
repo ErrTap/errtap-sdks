@@ -101,7 +101,7 @@ All eight SDKs support manual error capture, structured logs, operation spans, c
 
 | Feature | Browser | Node.js | Next.js | NestJS | React Native | Laravel | .NET | Go |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Uncaught errors | ✓ | ✓ | Client + server | Filter | ✓ | Hook | Middleware | Defer or middleware |
+| Uncaught errors | ✓ | ✓ | Client + server | Filter | ✓ | Hook | Middleware (0.4.0 adds crashes, tasks and `ILogger`) | Defer or middleware |
 | [Error locations and causes](#find-the-cause-of-a-laravel-or-go-error) | No | No | No | No | No | ✓ | No | ✓ |
 | User feedback | ✓ | ✓ | ✓ | ✓ | No | No | No | No |
 | Web Vitals | ✓ | No | Client | No | No | No | No | No |
