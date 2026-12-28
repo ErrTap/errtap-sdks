@@ -40,12 +40,14 @@ Every package README has the same shape: what it reports, install, set up, check
 | [`@errtap/node`](./sdk-node) | Node.js 18+ (ESM) | 0.5.4 | `npm install @errtap/node@0.5.4` | [Node.js](https://docs.errtap.com/platforms/nodejs) |
 | [`@errtap/next`](./sdk-next) | Next.js 13+ | 0.7.2 | `npm install @errtap/next@0.7.2` | [Next.js](https://docs.errtap.com/platforms/nextjs) |
 | [`@errtap/nestjs`](./sdk-nestjs) | NestJS 10+ | 0.5.4 | `npm install @errtap/nestjs@0.5.4` | [NestJS](https://docs.errtap.com/platforms/nestjs) |
+| [`@errtap/vue`](./sdk-vue) | Vue 3 | 0.1.0 | `npm install @errtap/vue@0.1.0` | [Vue](https://docs.errtap.com/platforms/javascript/vue) |
+| [`@errtap/nuxt`](./sdk-nuxt) | Nuxt 3.12+ / 4 | 0.1.0 | `npm install @errtap/nuxt@0.1.0` | [Nuxt](https://docs.errtap.com/platforms/javascript/nuxt) |
+| [`@errtap/fastify`](./sdk-fastify) | Fastify 4.10+ | 0.1.0 | `npm install @errtap/fastify@0.1.0` | [Fastify](https://docs.errtap.com/platforms/javascript/fastify) |
 | [`@errtap/react-native`](./sdk-react-native) | React Native 0.72+ / Expo | 0.5.6 | `npm install @errtap/react-native@0.5.6` | [React Native](https://docs.errtap.com/platforms/react-native) |
 | [`errtap/laravel`](./sdk-laravel-php) | Laravel, PHP 8.1+ | 0.6.1 | `composer require errtap/laravel:0.6.1` | [Laravel](https://docs.errtap.com/platforms/laravel) |
 | [`ErrTap`](./sdk-dotnet) | ASP.NET Core, .NET 8+ | 0.5.0 | `dotnet add package ErrTap --version 0.5.0` | [.NET](https://docs.errtap.com/platforms/dotnet) |
 | [`github.com/ErrTap/errtap-sdks/sdk-go`](./sdk-go) | Go 1.22+ | 0.4.0 | `go get github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` | [Go](https://docs.errtap.com/platforms/go) |
-
-Packages for [Vue](./sdk-vue), [Nuxt](./sdk-nuxt) and [Fastify](./sdk-fastify) are ready here but not on npm yet. Until then, follow the [Vue](https://docs.errtap.com/platforms/javascript/vue) and [Fastify](https://docs.errtap.com/platforms/javascript/fastify) guides, which use the browser and Node.js SDKs.
+| [`errtap` for Ruby](./sdk-ruby) | Ruby 3.2+, Rails 7.2+ | 0.1.0 | `gem install errtap -v 0.1.0` | [Ruby](https://docs.errtap.com/platforms/ruby) |
 
 For .NET, [add-on packages](./sdk-dotnet#errtap-sdk-for-net) for Serilog, Entity Framework Core, Hangfire and others came out with 0.5.0.
 
@@ -54,8 +56,6 @@ A [Python package](./sdk-python) with Django support is ready here but not on Py
 Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12+.
 
 For Go, commit the resolved version in your app’s `go.mod` for reproducible builds.
-
-A [Ruby gem](./sdk-ruby) with Rails support is ready here but not on RubyGems yet. Until then, follow the [Ruby guide](https://docs.errtap.com/platforms/ruby).
 
 <details>
 <summary><strong>Upgrading an existing project</strong></summary>

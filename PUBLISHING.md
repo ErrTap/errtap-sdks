@@ -90,16 +90,16 @@ Install the published versions above in a disposable or staging consumer. Save i
 
 ## Ruby gem
 
-`errtap` for Ruby starts at 0.1.0 and is not on RubyGems yet. The version is in `sdk/sdk-ruby/lib/errtap/version.rb`. From a tested checkout of main:
+The version of `errtap` for Ruby is in `sdk/sdk-ruby/lib/errtap/version.rb`. From a tested checkout of main:
 
 ```bash
 cd sdk/sdk-ruby
 ruby test/errtap_test.rb
 gem build errtap.gemspec
-gem push errtap-0.1.0.gem
+gem push errtap-<version>.gem
 ```
 
-`gem push` asks you to sign in to RubyGems, and the gem requires two-factor authentication. After the first release, install it in an app outside this repository and check that a test error arrives. Then change the Ruby and Rails guides in `frontend/content/docs/platforms/ruby/` to use the gem, and remove the "not on RubyGems yet" note from `sdk/README.md`.
+RubyGems only accepts it from an account with two-factor authentication. Then install it in an app outside this repository, check that a test error arrives, and update the version in `README.md` and `sdk/README.md`.
 
 Events carry the SDK name `errtap-ruby`, because the .NET package is also called ErrTap.
 
@@ -142,21 +142,15 @@ Release `@errtap/cli` independently of the runtime SDK patch train. Apply the `S
 
 The Next.js uploader shares map pairing code with the CLI. Run `node sdk/sync.mjs` after changing the Next.js map helpers and check that the CLI archive contains `src/link.mjs`.
 
-## First release of the Vue, Nuxt and Fastify packages
+## Vue, Nuxt and Fastify packages
 
-`@errtap/vue`, `@errtap/nuxt` and `@errtap/fastify` start at 0.1.0. They need `@errtap/browser@^0.6.4` and `@errtap/node@^0.5.4`, which are on npm. From a tested checkout of main, signed in to the npm publisher account, run this once per package:
+`@errtap/vue`, `@errtap/nuxt` and `@errtap/fastify` build on `@errtap/browser` and `@errtap/node`. Publish those first if a release needs both. From a tested checkout of main, signed in to the npm publisher account:
 
 ```bash
-npm publish -w @errtap/vue --access public
-npm publish -w @errtap/nuxt --access public
-npm publish -w @errtap/fastify --access public
+npm publish -w @errtap/vue -w @errtap/nuxt -w @errtap/fastify --access public
 ```
 
-After each one is on npm:
-
-1. Install it in an app outside this repository and check that a test error arrives.
-2. Add its integrity to `scripts/sdk-artifacts.json`.
-3. Change the Vue and Fastify guides in `frontend/content/docs/platforms/javascript/` to use the package, add a Nuxt guide, and remove the "not on npm yet" note from `sdk/README.md`.
+npm asks you to approve it in the browser, and can take a few minutes to list a new package. Then install each one in an app outside this repository, check that a test error arrives, add its integrity to `scripts/sdk-artifacts.json` and update the versions in `README.md` and `sdk/README.md`.
 
 They report as `@errtap/browser` and `@errtap/node`, so SDK health shows those packages. To give them their own name there, add it to `sdk/sdk-js/browser.js` and `sdk/sdk-js/node.js`, release the base packages, then add the new packages to `published.ts`.
 
