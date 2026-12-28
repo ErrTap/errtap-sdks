@@ -111,6 +111,8 @@ For a **future Laravel release**, validate the Composer manifest and run `php sd
 
 For a **future .NET release**, increment the version in `ErrTap.csproj`, run `dotnet run --project sdk/sdk-dotnet-tests/ErrTap.TransportTests.csproj` and inspect `dotnet pack sdk/sdk-dotnet/ErrTap.csproj -c Release`. A new `dotnet-v<version>` tag on the tested monorepo commit triggers `publish-nuget.yml` with trusted publishing. Verify NuGet indexing before upgrading consumers.
 
+The same tag also publishes every package in `sdk-dotnet-integrations/`, with the version from `ErrTap.csproj`. Run `dotnet run --project sdk/sdk-dotnet-integrations-tests/All` and `dotnet run --project sdk/sdk-dotnet-integrations-tests/Quartz3` first. Before the first release of a new package ID, check that the nuget.org trusted publishing policy lets this workflow create it. After the first release, remove the "Not on NuGet yet" note from `frontend/content/docs/platforms/dotnet-packages.mdx`.
+
 ## Maintaining source sync
 
 Run **Sync SDK mirrors** on main to repeat the source sync. The two jobs independently split the Git history, fast-forward only the target main branch and compare commit IDs. They never push release tags. A non-fast-forward rejection requires reviewing changes made directly to the public repository.

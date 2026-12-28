@@ -1,0 +1,5 @@
+syntax = "proto3";
+option csharp_namespace = "ErrTap.Demo";
+service Stock { rpc Reserve (ReserveRequest) returns (ReserveReply); }
+message ReserveRequest { int32 orderId = 1; }
+message ReserveReply { bool reserved = 1; }

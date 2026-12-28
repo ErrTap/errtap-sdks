@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Report errors from gRPC services on ASP.NET Core to ErrTap.</Description>
+    <PackageTags>ErrTap;Error-Tracking;gRPC;AspNetCore</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore.Server" Version="2.60.0" />
+  </ItemGroup>
+</Project>

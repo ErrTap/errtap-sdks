@@ -198,27 +198,4 @@ static class HostTests
             throw new InvalidOperationException("worker died");
         }
     }
-
-    private sealed class Collector(WebApplication app) : IAsyncDisposable
-    {
-        private readonly ConcurrentQueue<(string Kind, JsonElement Body)> _received = new();
-        public string Dsn => app.Urls.Single().Replace("://", "://et_test@") + "/1";
-        public List<JsonElement> Errors => [.. _received.Where(r => r.Kind == "error").Select(r => r.Body)];
-        public List<JsonElement> Logs => [.. _received.Where(r => r.Kind == "log").Select(r => r.Body)];
-        public void Clear() => _received.Clear();
-
-        public static async Task<Collector> Start()
-        {
-            var builder = WebApplication.CreateBuilder();
-            builder.WebHost.UseUrls("http://127.0.0.1:0");
-            builder.Logging.ClearProviders();
-            var app = builder.Build();
-            var collector = new Collector(app);
-            app.MapPost("/ingest/{kind}", (string kind, JsonElement body) => { collector._received.Enqueue((kind, body)); return Results.Accepted(); });
-            await app.StartAsync();
-            return collector;
-        }
-
-        public ValueTask DisposeAsync() => app.DisposeAsync();
-    }
 }

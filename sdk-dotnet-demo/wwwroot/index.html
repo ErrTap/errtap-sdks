@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ErrTap .NET demo shop</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#dcdfe4, #33373f); --muted: light-dark(#5b6370, #9aa3b2); --bg: light-dark(#fff, #14161a); --soft: light-dark(#f5f6f8, #1c1f25); --bad: light-dark(#b42318, #ff8a80); --time: light-dark(#175cd3, #84b6ff); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 20px; display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  header, #setup { grid-column: 1 / -1; }
+  h1 { font-size: 24px; margin: 0; text-wrap: balance; } h2 { font-size: 16px; margin: 0 0 12px; }
+  p { margin: 4px 0 0; color: var(--muted); }
+  #setup { border: 1px solid var(--bad); border-radius: 8px; padding: 12px 16px; }
+  section > div { border-top: 1px solid var(--line); padding: 12px 0; }
+  h3 { font: 600 13px/1.5 ui-monospace, monospace; margin: 0 0 8px; }
+  button { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 12px; margin: 0 6px 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); } button:focus-visible { outline: 2px solid var(--time); outline-offset: 2px; } button:disabled { opacity: .5; }
+  output { display: block; min-height: 24px; margin-bottom: 12px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 64px 64px minmax(0, 1fr) auto; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  li span:nth-child(3) { overflow-wrap: anywhere; } .muted { color: var(--muted); }
+  .error, .delivery { color: var(--bad); font-weight: 600; } .span { color: var(--time); }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>ErrTap .NET demo shop</h1>
+    <p>Each button makes one thing go wrong, or slow, through one ErrTap package.</p>
+  </header>
+  <div id="setup" hidden><strong>Not connected.</strong> Set <code>ErrTap:Dsn</code> and restart the app. The README has the command.</div>
+  <section aria-label="Things to try">
+    <output id="result" aria-live="polite" class="muted">Press a button to start.</output>
+    <div><h3>ErrTap</h3><button data-try="exception">Unhandled exception</button><button data-try="captured">Caught and reported</button></div>
+    <div><h3>ErrTap.Serilog</h3><button data-try="serilog">Log an error</button></div>
+    <div><h3>ErrTap.NLog</h3><button data-try="nlog">Log an error</button></div>
+    <div><h3>ErrTap.Log4Net</h3><button data-try="log4net">Log an exception</button></div>
+    <div><h3>ErrTap.EntityFrameworkCore</h3><button data-try="slow-query">Slow query</button><button data-try="failed-query">Failed query</button></div>
+    <div><h3>ErrTap.OpenTelemetry</h3><button data-try="checkout">Trace a checkout</button></div>
+    <div><h3>ErrTap.AspNetCore.Grpc</h3><button data-try="grpc">Failed gRPC call</button></div>
+    <div><h3>ErrTap.Hangfire</h3><button data-try="hangfire-fail">Failed job</button><button data-try="hangfire-cron">Run recurring job</button></div>
+    <div><h3>ErrTap.Quartz</h3><button data-try="quartz-fail">Failed job</button><button data-try="quartz-ok">Run scheduled job</button></div>
+  </section>
+  <section aria-label="Sent to ErrTap"><h2>Sent to ErrTap</h2><ol id="feed"></ol><p id="empty">Nothing yet. Traces take up to 5 seconds.</p></section>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  async function refresh() {
+    const { connected, items } = await (await fetch('/feed')).json();
+    $('setup').hidden = connected;
+    $('empty').hidden = items.length > 0;
+    $('feed').replaceChildren(...items.map(item => {
+      const li = document.createElement('li');
+      for (const [text, name] of [[item.at, 'muted'], [item.kind, item.kind], [item.text, ''], [item.detail, 'muted']]) {
+        const span = document.createElement('span');
+        span.textContent = text ?? ''; span.className = name; li.append(span);
+      }
+      return li;
+    }));
+  }
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-try]');
+    if (!button) return;
+    button.disabled = true;
+    try { $('result').textContent = await (await fetch('/try/' + button.dataset.try, { method: 'POST' })).text(); }
+    catch { $('result').textContent = 'The app did not answer. Is it still running?'; }
+    button.disabled = false;
+    refresh();
+  });
+  refresh();
+  setInterval(() => refresh().catch(() => {}), 1500);
+</script>
+</body>
+</html>

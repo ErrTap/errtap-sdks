@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Report NLog errors to ErrTap and send log lines to ErrTap Logs.</Description>
+    <PackageTags>ErrTap;Error-Tracking;NLog;Logging</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NLog" Version="5.3.4" />
+  </ItemGroup>
+</Project>

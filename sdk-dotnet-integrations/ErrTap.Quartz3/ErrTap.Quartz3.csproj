@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);QUARTZ3</DefineConstants>
+    <Description>Report failed Quartz.NET 3 jobs to ErrTap and monitor schedules. For Quartz.NET 4, use ErrTap.Quartz.</Description>
+    <PackageTags>ErrTap;Error-Tracking;Quartz;Cron;Background-Jobs</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Quartz.Extensions.DependencyInjection" Version="[3.8.0,4.0.0)" />
+    <Compile Include="../ErrTap.Quartz/*.cs" />
+  </ItemGroup>
+</Project>
