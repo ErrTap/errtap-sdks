@@ -6,6 +6,8 @@
 |---|---|---|---|
 | github.com/ErrTap/errtap-sdks/sdk-go | 0.3.1 | 0.4.0 | Add request spans, nested spans and trace propagation. Shorter README and runnable examples |
 | ErrTap (.NET) | 0.3.3 | 0.4.0 | Report crashes, unobserved tasks and `ILogger` errors, and add the signed-in user's ID. A minor version because upgraded apps report more by default |
+| ErrTap (.NET) | 0.4.0 | 0.5.0 | Report a log line once when it arrives through `ILogger` and a logging library, create one issue for a failed Quartz job, and leave ErrTap's own requests out of OpenTelemetry traces |
+| ErrTap.Serilog, ErrTap.NLog, ErrTap.Log4Net, ErrTap.EntityFrameworkCore, ErrTap.OpenTelemetry, ErrTap.AspNetCore.Grpc, ErrTap.Hangfire, ErrTap.Quartz, ErrTap.Quartz3 | New | 0.5.0 | First release. They share the version of `ErrTap` |
 
 ## Releases verified on 27 December 2026
 
@@ -136,7 +138,7 @@ For a **future Laravel release**, validate the Composer manifest and run `php sd
 
 For a **future .NET release**, increment the version in `ErrTap.csproj`, run `dotnet run --project sdk/sdk-dotnet-tests/ErrTap.TransportTests.csproj` and inspect `dotnet pack sdk/sdk-dotnet/ErrTap.csproj -c Release`. A new `dotnet-v<version>` tag on the tested monorepo commit triggers `publish-nuget.yml` with trusted publishing. Verify NuGet indexing before upgrading consumers.
 
-The same tag also publishes every package in `sdk-dotnet-integrations/`, with the version from `ErrTap.csproj`. Run `dotnet run --project sdk/sdk-dotnet-integrations-tests/All` and `dotnet run --project sdk/sdk-dotnet-integrations-tests/Quartz3` first. Before the first release of a new package ID, check that the nuget.org trusted publishing policy lets this workflow create it. After the first release, remove the "Not on NuGet yet" notes from the guides in `frontend/content/docs/platforms/dotnet/`.
+The same tag also publishes every package in `sdk-dotnet-integrations/`, with the version from `ErrTap.csproj`. Run `dotnet run --project sdk/sdk-dotnet-integrations-tests/All` and `dotnet run --project sdk/sdk-dotnet-integrations-tests/Quartz3` first. The nuget.org trusted publishing policy covers `ErrTap` and `ErrTap.*`, so a new package needs a name that starts with `ErrTap.`.
 
 ## Maintaining source sync
 
