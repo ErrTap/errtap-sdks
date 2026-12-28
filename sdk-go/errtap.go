@@ -1,5 +1,11 @@
-// Package errtap reports errors, panics, structured logs and operation timings
-// to ErrTap. Sends are asynchronous. Call Client.Flush before exiting.
+// Package errtap reports errors, panics, logs and timings to ErrTap.
+//
+// Create one [Client] with [New] and share it between goroutines. Events are
+// sent in the background, so call [Client.Flush] before your program exits.
+//
+// Repository: https://github.com/ErrTap/errtap-sdks
+//
+// For more information, see https://docs.errtap.com/platforms/go.
 package errtap
 
 import (
@@ -22,15 +28,26 @@ type Fields map[string]any
 
 // Options configures a Client. Treat configuration maps as immutable after New.
 type Options struct {
-	DSN          string
-	Endpoint     string // Optional full error endpoint. Required for bare keys.
-	Environment  string // Defaults to production.
-	Release      string
-	Repository   string // Optional owner/repository on GitHub. Set Release to a commit SHA.
-	SourceRoot   string // Build directory or module prefix to strip from source paths.
-	SourcePrefix string // Optional repository subdirectory for monorepos.
-	Tags         Fields
-	Transport    http.RoundTripper
+	// DSN identifies your project. A missing or invalid DSN disables the client.
+	DSN string
+	// Endpoint is the full URL for errors. It defaults to the DSN's host and is
+	// required when DSN is a bare key.
+	Endpoint string
+	// Environment is added to every event. It defaults to "production".
+	Environment string
+	// Release is your version or commit SHA.
+	Release string
+	// Repository is the owner/repository on GitHub, used to link source lines.
+	// Set Release to a full commit SHA as well.
+	Repository string
+	// SourceRoot is the build directory or module prefix to strip from source paths.
+	SourceRoot string
+	// SourcePrefix is the service's subdirectory in a monorepo.
+	SourcePrefix string
+	// Tags are added to every error and log.
+	Tags Fields
+	// Transport sends events. It defaults to http.DefaultTransport.
+	Transport http.RoundTripper
 	// TraceHTTP makes Middleware time every request. Each request then uses one log event.
 	TraceHTTP bool
 	// IncludeErrorMessages opts in to sending potentially sensitive error and panic text.

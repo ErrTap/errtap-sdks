@@ -96,6 +96,7 @@ func New(opts Options) *Client {
 	return c
 }
 
+// Enabled reports whether the client has a valid DSN and can send events.
 func (c *Client) Enabled() bool { return c != nil && c.key != "" }
 
 // Stats returns a snapshot without sending telemetry.

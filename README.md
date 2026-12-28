@@ -71,7 +71,7 @@ In **Issues**, open an issue and select an event. **Where this happened** shows 
 | SDK | What to capture | Example |
 | --- | --- | --- |
 | [Laravel 0.6.0+](./sdk-laravel-php#why-this-happened) | Pass the exception to `captureException`. Refresh cached configuration and restart workers after upgrading. | A failed HTTP response with status 429 produces `http_429`. |
-| [Go 0.3.0+](./sdk-go#why-this-happened) | Pass the original error to `CaptureError` near the failure. Wrap it with `%w` to preserve the cause. Rebuild and redeploy. | A wrapped `context.DeadlineExceeded` produces `deadline`. |
+| [Go 0.3.0+](https://docs.errtap.com/platforms/go#why-this-happened) | Pass the original error to `CaptureError` near the failure. Wrap it with `%w` to preserve the cause. Rebuild and redeploy. | A wrapped `context.DeadlineExceeded` produces `deadline`. |
 
 Original exception and panic text stays local by default. Preserve `context.errtapCause` in custom filters. Manual messages, logs and custom fields need their own privacy review. [Understand missing causes and older events](https://docs.errtap.com/concepts/errors#laravel-and-go-error-details).
 
