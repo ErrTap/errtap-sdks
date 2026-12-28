@@ -53,6 +53,8 @@ Use the App Router for Next.js. Node.js apps using CommonJS need 20.19+ or 22.12
 
 For Go, commit the resolved version in your app’s `go.mod` for reproducible builds.
 
+A [Ruby gem](./sdk-ruby) with Rails support is ready here but not on RubyGems yet. Until then, follow the [Ruby guide](https://docs.errtap.com/platforms/ruby).
+
 <details>
 <summary><strong>Upgrading an existing project</strong></summary>
 

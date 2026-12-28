@@ -88,6 +88,21 @@ Install the published versions above in a disposable or staging consumer. Save i
 4. Run `npm run verify:sdks`, `npm run check` and `npm run build -w frontend`. The SDK tests fail if generated installation instructions drift from the catalog.
 5. Push the changes to main. Verify the app deployments and source mirrors, then compare Project settings → Install SDK and the published guides with the registries. The mirror workflows update source only. Documentation edits do not require republishing packages.
 
+## Ruby gem
+
+`errtap` for Ruby starts at 0.1.0 and is not on RubyGems yet. The version is in `sdk/sdk-ruby/lib/errtap/version.rb`. From a tested checkout of main:
+
+```bash
+cd sdk/sdk-ruby
+ruby test/errtap_test.rb
+gem build errtap.gemspec
+gem push errtap-0.1.0.gem
+```
+
+`gem push` asks you to sign in to RubyGems, and the gem requires two-factor authentication. After the first release, install it in an app outside this repository and check that a test error arrives. Then change the Ruby and Rails guides in `frontend/content/docs/platforms/ruby/` to use the gem, and remove the "not on RubyGems yet" note from `sdk/README.md`.
+
+Events carry the SDK name `errtap-ruby`, because the .NET package is also called ErrTap.
+
 ## Go module
 
 Verified `github.com/ErrTap/errtap-sdks/sdk-go@v0.4.0` on 28 December 2026. The module uses the public SDK mirror. For each release, check existing tags and Go proxy versions, update `Version` in `sdk/sdk-go/errtap.go`, and run `go vet ./...` and `go test -race ./...` in that directory.
