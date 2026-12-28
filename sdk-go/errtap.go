@@ -14,7 +14,7 @@ import (
 )
 
 // Version is the SDK version included in each event.
-const Version = "0.3.1"
+const Version = "0.4.0"
 const sdkName = "github.com/ErrTap/errtap-sdks/sdk-go"
 
 // Fields is a set of JSON-compatible values.
@@ -31,6 +31,8 @@ type Options struct {
 	SourcePrefix string // Optional repository subdirectory for monorepos.
 	Tags         Fields
 	Transport    http.RoundTripper
+	// TraceHTTP makes Middleware time every request. Each request then uses one log event.
+	TraceHTTP bool
 	// IncludeErrorMessages opts in to sending potentially sensitive error and panic text.
 	IncludeErrorMessages bool
 	// BeforeSend runs synchronously and may edit or discard an event.
@@ -117,6 +119,10 @@ func WithRoute(ctx context.Context, method, template, handler string) context.Co
 	fields := Fields{}
 	if strings.HasPrefix(template, "/") && !strings.ContainsAny(template, "?#\r\n") {
 		fields["route"] = clip(template, 512)
+		// Name the request's span too. Middleware cannot see a custom router's match.
+		if span, ok := ctx.Value(requestSpanKey{}).(*Span); ok {
+			span.setRoute(clip(method, 16), clip(template, 512))
+		}
 	}
 	if handler != "" {
 		fields["handler"] = clip(handler, 256)
@@ -130,7 +136,8 @@ func WithJob(ctx context.Context, job, queue string) context.Context {
 }
 
 // Middleware records registered ServeMux patterns, never concrete paths.
-// For other routers call WithRoute after matching the request.
+// For other routers call WithRoute after matching the request. It continues the
+// trace in an incoming traceparent header and starts a new one otherwise.
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	if !c.Enabled() {
 		return next
@@ -147,10 +154,20 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 		}
 		ctx := WithRoute(r.Context(), r.Method, pattern, "")
 		s := ctx.Value(scopeKey{}).(Scope)
-		for _, key := range []string{"requestId", "traceId"} {
-			if s.Context[key] == nil {
-				s.Context[key] = randomID(16)
+		if s.Context["requestId"] == nil {
+			s.Context["requestId"] = randomID(16)
+		}
+		if s.Context["traceId"] == nil {
+			if trace, parent := incomingTrace(r.Header); trace != "" {
+				s.Context["traceId"], s.Context["parentSpanId"] = trace, parent
+			} else {
+				s.Context["traceId"] = randomID(16)
 			}
+		}
+		if c.opts.TraceHTTP {
+			route, _ := s.Context["route"].(string)
+			c.serve(next, w, r.WithContext(ctx), route)
+			return
 		}
 		defer c.Recover(ctx)
 		next.ServeHTTP(w, r.WithContext(ctx))
@@ -171,29 +188,21 @@ func (c *Client) Log(ctx context.Context, level slog.Level, message string, fiel
 	c.submit(ctx, &c.logs, Event{Message: message, Level: name, Scope: Scope{Context: fields}})
 }
 
-// RecordSpan sends one timing log. Use stable labels without query text or IDs.
+// RecordSpan sends one timing log for work that has already finished. To nest other
+// spans inside it, use StartSpan. Use stable labels without query text or IDs.
 func (c *Client) RecordSpan(ctx context.Context, operation, name string, elapsed time.Duration, failed bool) {
 	if !c.Enabled() {
 		return
 	}
 	s, _ := ctx.Value(scopeKey{}).(Scope)
-	fields := Fields{
-		"operation":  clip(operation, 64),
-		"name":       clip(name, 200),
-		"durationMs": float64(max(elapsed.Microseconds(), 0)) / 1000,
-		"status":     "ok",
-		"spanId":     randomID(8),
-	}
+	fields := Fields{"spanId": randomID(8)}
 	if s.Context["traceId"] == nil {
 		fields["traceId"] = randomID(16)
 	}
 	if parent := s.Context["spanId"]; parent != nil {
 		fields["parentSpanId"] = parent
 	}
-	if failed {
-		fields["status"] = "error"
-	}
-	c.Log(ctx, slog.LevelInfo, "errtap.span", fields)
+	c.logSpan(ctx, operation, name, elapsed, failed, fields)
 }
 
 func (c *Client) stack() string {

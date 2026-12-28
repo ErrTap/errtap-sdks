@@ -9,13 +9,14 @@
 
 Find out when your Go service, worker or cron job fails, where it happened and why. Uses only the standard library.
 
-- Package: [`github.com/ErrTap/errtap-sdks/sdk-go` v0.3.1](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1)
+- Package: [`github.com/ErrTap/errtap-sdks/sdk-go`](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go) (source v0.4.0)
 - Docs: [docs.errtap.com/platforms/go](https://docs.errtap.com/platforms/go)
 
 ## What it reports
 
 - Panics in HTTP handlers and goroutines
 - Errors you pass to it, with a plain explanation when the cause is known
+- How long requests, queries and API calls take, across your services
 - Logs and messages you send yourself
 - Scheduled jobs that fail or never run
 
@@ -26,7 +27,7 @@ Go 1.22 or later.
 ## Install
 
 ```bash
-go get github.com/ErrTap/errtap-sdks/sdk-go@v0.3.1
+go get github.com/ErrTap/errtap-sdks/sdk-go
 ```
 
 The package is called `errtap`.
@@ -95,6 +96,30 @@ go func() {
 }()
 ```
 
+## Tracing
+
+See where the time went in one request. Needs v0.4.0 or later.
+
+```go
+client := errtap.New(errtap.Options{
+    DSN:       os.Getenv("ERRTAP_DSN"),
+    TraceHTTP: true, // time every request that goes through client.Middleware
+})
+
+// Time calls to other services, and send the trace ID to the ones you list.
+api := &http.Client{Transport: client.TraceTransport(nil, "https://payments.example.com")}
+
+func checkout(ctx context.Context, id string) (err error) {
+    ctx, span := client.StartSpan(ctx, "custom", "checkout")
+    defer func() { span.End(err) }()
+    return saveOrder(ctx, id) // pass ctx on, so that work inside is nested
+}
+```
+
+- **The middleware continues a trace** that arrives in a `traceparent` header, even without `TraceHTTP`.
+- **Each timing uses one log event** and shares the limit of 300 logs per minute. [Keep only some traces](https://docs.errtap.com/platforms/go#keep-only-some-traces) in a busy service.
+- **For routers other than `http.ServeMux`,** call `errtap.WithRoute` to name each request.
+
 ## Shut down cleanly
 
 Events are sent in the background. Give them a few seconds before your program exits:
@@ -141,6 +166,7 @@ client.CaptureMessage(ctx, "Used the backup payment provider")
 | `Release` | none | Your version or commit SHA |
 | `Tags` | none | Tags on every error and log |
 | `BeforeSend` | none | Edit an event, or return `false` to drop it. It can run in several goroutines at once |
+| `TraceHTTP` | `false` | Time every request. Each one sends a log |
 | `IncludeErrorMessages` | `false` | Send original error and panic text |
 | `Repository`, `SourceRoot`, `SourcePrefix` | none | [Link each line to GitHub](https://docs.errtap.com/platforms/go#reading-an-error-location) |
 | `Endpoint` | from the DSN | Send errors to another address |
@@ -150,7 +176,7 @@ Common secret fields are always masked. Request paths, query strings, headers an
 ## Learn more
 
 - [Watch cron jobs](https://docs.errtap.com/platforms/go#workers-and-cron-jobs)
-- [Time queries and API calls](https://docs.errtap.com/guides/time-operations)
+- [Tracing](https://docs.errtap.com/platforms/go#tracing)
 - [Other routers](https://docs.errtap.com/platforms/go#http-services)
 - [API reference](https://pkg.go.dev/github.com/ErrTap/errtap-sdks/sdk-go)
 
@@ -158,6 +184,7 @@ Common secret fields are always masked. Request paths, query strings, headers an
 
 Rebuild and redeploy every service after you update.
 
+- **From 0.3 or earlier:** the middleware now continues a trace from the `traceparent` header. Before, it always started a new one.
 - **From 0.2 or earlier:** error text is no longer sent. If your filter checks the message, check `event.Type` or `event.Context["errtapCause"]` instead.
 - **From 0.1:** request paths are no longer sent. If your filter checks `event.URL`, check `event.Context["route"]` instead.
 

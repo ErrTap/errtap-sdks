@@ -105,6 +105,7 @@ All eight SDKs support manual error capture, structured logs, operation spans, c
 | [Error locations and causes](#find-the-cause-of-a-laravel-or-go-error) | No | No | No | No | No | ✓ | No | ✓ |
 | User feedback | ✓ | ✓ | ✓ | ✓ | No | No | No | No |
 | Web Vitals | ✓ | No | Client | No | No | No | No | No |
+| Request timings | No | Middleware | No | Express middleware | No | Opt-in | Opt-in | Opt-in (0.4.0+) |
 | Source maps | CLI | CLI | Built in | CLI | Built in | No | No | No |
 | Slow queries and N+1 | No | No | No | No | No | ✓ | No | No |
 | Queue diagnostics | No | No | No | No | No | ✓ | No | No |
