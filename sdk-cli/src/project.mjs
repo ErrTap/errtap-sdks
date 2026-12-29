@@ -4,7 +4,8 @@ import { configuration, destination, localEnv } from './connection.mjs';
 import { detectManager, launcher } from './manager.mjs';
 
 export const labels = { next: 'Next.js', vite: 'Vite', expo: 'Expo', node: 'Node.js' };
-export const runtimeSDKs = ['@errtap/next', '@errtap/browser', '@errtap/node', '@errtap/react-native', '@errtap/nestjs'];
+export const runtimeSDKs = ['@errtap/next', '@errtap/browser', '@errtap/node', '@errtap/react-native', '@errtap/nestjs',
+  '@errtap/vue', '@errtap/nuxt', '@errtap/fastify'];
 
 export function detectPlatform(deps) {
   return ['next', 'expo', 'vite'].find(name => deps[name]) ||

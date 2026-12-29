@@ -87,6 +87,14 @@ test('uses latest stable SDK versions for existing dependencies without moving o
   assert.ok(!exists('.env.local') && !exists('errtap.mjs'));
 });
 
+test('upgrades the framework packages the dashboard suggests upgrading', async t => {
+  for (const name of ['@errtap/vue', '@errtap/nuxt', '@errtap/fastify']) {
+    const { run, read } = app(t, { dependencies: { [name]: '^0.1.0' } });
+    await run('upgrade --no-install', { VERSION: '0.1.2' });
+    assert.equal(JSON.parse(read('package.json')).dependencies[name], '^0.1.2');
+  }
+});
+
 test('does not create a second uploader and keeps existing browser preferences', async t => {
   for (const manager of ['npm', 'pnpm', 'yarn', 'bun']) {
     const { run, read, write } = app(t, { ...legacy, scripts: { build: 'next build' } });
