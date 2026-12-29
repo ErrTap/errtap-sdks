@@ -9,7 +9,7 @@
 
 Set up ErrTap in a Next.js, Vite, Node.js or Expo app with one command. The CLI installs the right package, connects your app to a project and can upload source maps on every build.
 
-- Package: [`@errtap/cli`](https://www.npmjs.com/package/@errtap/cli) (source v0.3.3)
+- Package: [`@errtap/cli` v0.3.3](https://www.npmjs.com/package/@errtap/cli/v/0.3.3)
 - Docs: [docs.errtap.com/cli](https://docs.errtap.com/cli)
 
 ## Requirements
@@ -22,18 +22,18 @@ Run it next to your app's `package.json`. In a monorepo, that is the folder of t
 
 | Package manager | Start setup |
 | --- | --- |
-| npm | `npx @errtap/cli@latest init` |
-| pnpm | `pnpm --package=@errtap/cli@latest dlx errtap init` |
-| Yarn 2+ | `yarn dlx -p @errtap/cli@latest errtap init` |
-| Yarn Classic | `npx @errtap/cli@latest init --package-manager yarn` |
-| Bun | `bunx --package @errtap/cli@latest errtap init` |
+| npm | `npx @errtap/cli@0.3.3 init` |
+| pnpm | `pnpm --package=@errtap/cli@0.3.3 dlx errtap init` |
+| Yarn 2+ | `yarn dlx -p @errtap/cli@0.3.3 errtap init` |
+| Yarn Classic | `npx @errtap/cli@0.3.3 init --package-manager yarn` |
+| Bun | `bunx --package @errtap/cli@0.3.3 errtap init` |
 
 The wizard has four steps:
 
 1. **Confirm your framework.** The CLI selects the one it found.
 2. **Review the changes.** Choose **View diff** to see every line. Nothing is written before you agree.
 3. **Sign in and pick a project.** Your browser opens [app.errtap.com/cli](https://app.errtap.com/cli). Sign in if you aren't already, enter the code from your terminal and approve. New to ErrTap? [Create an account](https://app.errtap.com/signup) first.
-4. **Check it.** Run `npx @errtap/cli@latest doctor`, then `npx @errtap/cli@latest test` to send one test error.
+4. **Check it.** Run `npx @errtap/cli@0.3.3 doctor`, then `npx @errtap/cli@0.3.3 test` to send one test error.
 
 You need to be an owner, admin or developer of the project. Codes expire after ten minutes. Only enter a code that you can see in your own terminal.
 
@@ -61,19 +61,19 @@ Add `--json` to `status` or `doctor` in scripts, and `--help` to any command to 
 Preview first. This writes nothing and contacts nobody.
 
 ```sh
-npx @errtap/cli@latest init --no-wizard --platform vite --sourcemaps --dry-run
+npx @errtap/cli@0.3.3 init --no-wizard --platform vite --sourcemaps --dry-run
 ```
 
 Then run it with `ERRTAP_DSN` set in your shell:
 
 ```sh
-npx @errtap/cli@latest init --no-wizard --platform vite --sourcemaps --install
+npx @errtap/cli@0.3.3 init --no-wizard --platform vite --sourcemaps --install
 ```
 
 ## Upgrade an existing installation
 
 ```sh
-npx @errtap/cli@latest upgrade --dry-run
+npx @errtap/cli@0.3.3 upgrade --dry-run
 ```
 
 Run it again without `--dry-run` to apply. For Next.js, add `--sourcemaps` to include maps for server code. If the install fails, the CLI puts your files back. [Upgrade guide](https://docs.errtap.com/cli#upgrade-an-existing-installation)
@@ -83,8 +83,8 @@ Run it again without `--dry-run` to apply. For Next.js, add `--sourcemaps` to in
 In CI, save an upload token from **Project settings → Upload tokens** as `ERRTAP_AUTH_TOKEN`. It is a **secret**, so never give it a `NEXT_PUBLIC_`, `VITE_` or `EXPO_PUBLIC_` prefix. Use the same release for the build and the upload.
 
 ```sh
-npx @errtap/cli@latest sourcemaps upload dist --release "$ERRTAP_RELEASE" --dry-run
-npx @errtap/cli@latest sourcemaps upload dist --release "$ERRTAP_RELEASE" --delete
+npx @errtap/cli@0.3.3 sourcemaps upload dist --release "$ERRTAP_RELEASE" --dry-run
+npx @errtap/cli@0.3.3 sourcemaps upload dist --release "$ERRTAP_RELEASE" --delete
 ```
 
 `--delete` removes the public maps after every upload succeeds. **Stop the deployment if an upload fails,** or visitors could download your source code. [Source map commands](https://docs.errtap.com/cli#upload-source-maps)
@@ -94,7 +94,7 @@ npx @errtap/cli@latest sourcemaps upload dist --release "$ERRTAP_RELEASE" --dele
 Run this after the new version is live. It needs the Pro plan or higher.
 
 ```sh
-npx @errtap/cli@latest releases deploy --environment production --release "$ERRTAP_RELEASE" --deployment-id "$DEPLOYMENT_ID"
+npx @errtap/cli@0.3.3 releases deploy --environment production --release "$ERRTAP_RELEASE" --deployment-id "$DEPLOYMENT_ID"
 ```
 
 Reuse a deployment ID only when you retry the same deployment.

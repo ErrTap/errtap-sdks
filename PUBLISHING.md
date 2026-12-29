@@ -1,5 +1,11 @@
 # ErrTap SDK release runbook
 
+## Releases verified on 29 December 2026
+
+| Package | Previous | Published | Changes |
+|---|---|---|---|
+| @errtap/cli | 0.3.2 | 0.3.3 | `errtap upgrade` finds @errtap/vue, @errtap/nuxt and @errtap/fastify |
+
 ## Releases verified on 28 December 2026
 
 | Package | Previous | Published | Changes |
@@ -132,6 +138,8 @@ PyPI only accepts an API token: enter `__token__` as the username and the token 
 Events carry the SDK name `errtap-python`, because the .NET package is also called ErrTap.
 
 ## CLI release
+
+Verified [`@errtap/cli@0.3.3`](https://www.npmjs.com/package/@errtap/cli/v/0.3.3) on 29 December 2026. The registry integrity matched an archive packed from the release commit with Node.js 24. The same files packed with Node.js 26 have another hash, so pack with the version in `.nvmrc` before you compare. The published CLI upgraded Vue, Nuxt and Fastify apps from `^0.1.0` to `^0.1.1`.
 
 Verified [`@errtap/cli@0.3.2`](https://www.npmjs.com/package/@errtap/cli/v/0.3.2) on 27 December 2026. The registry integrity matched the reviewed archive.
 

@@ -21,12 +21,12 @@
 For **Next.js, Vite, Node.js or Expo**, run the [ErrTap CLI](./sdk-cli) in your app directory with Node.js 22.12 or later.
 
 ```sh
-npx @errtap/cli@0.3.2 init
+npx @errtap/cli@0.3.3 init
 ```
 
 The wizard detects your framework, installs the SDK and opens your browser so you can sign in and pick a project. New to ErrTap? [Create an account](https://app.errtap.com/signup) first.
 
-Run `npx @errtap/cli@0.3.2 doctor` to check your credentials without sending an event.
+Run `npx @errtap/cli@0.3.3 doctor` to check your credentials without sending an event.
 
 [Other package managers](./sdk-cli#run-from-the-app-directory) · [Upgrade an existing installation](https://docs.errtap.com/cli#upgrade-an-existing-installation) · [Keep your Sentry SDK](https://docs.errtap.com/platforms/sentry-sdks)
 
@@ -62,10 +62,10 @@ For Go, commit the resolved version in your app’s `go.mod` for reproducible bu
 Compare installed and published versions in **Project settings → SDK health**. The source here can include changes ahead of a release.
 
 ```sh
-npx @errtap/cli@0.3.2 upgrade --dry-run
+npx @errtap/cli@0.3.3 upgrade --dry-run
 ```
 
-For Next.js, run `npx @errtap/cli@0.3.2 upgrade --sourcemaps --dry-run`. Check which uploader your build runs. Use `@errtap/next@0.7.3` for `errtap-upload-sourcemaps` or `@errtap/cli@0.3.2` for `errtap sourcemaps upload .next`. Keep one upload step. Review the changes before removing `--dry-run`, then rebuild with a fresh release ID.
+For Next.js, run `npx @errtap/cli@0.3.3 upgrade --sourcemaps --dry-run`. Check which uploader your build runs. Use `@errtap/next@0.7.3` for `errtap-upload-sourcemaps` or `@errtap/cli@0.3.3` for `errtap sourcemaps upload .next`. Keep one upload step. Review the changes before removing `--dry-run`, then rebuild with a fresh release ID.
 
 The [React Native SDK](./sdk-react-native#set-up) accepts URL DSNs on runtimes before 0.80 and validates the destination host and port. Enable [Laravel scrubbing](./sdk-laravel-php#common-settings) to redact sensitive arrays and check the output of `beforeSend`.
 
